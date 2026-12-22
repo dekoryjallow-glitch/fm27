@@ -236,7 +236,9 @@ function App() {
               className={"foil f" + i}
               key={p.name}
             >
-              <Portrait id={ids[0]} index={j} />
+              <div className="foil-art">
+                <Portrait id={ids[0]} index={j} />
+              </div>
               <div className="rate">
                 {p.skill}
                 <small>{p.role}</small>

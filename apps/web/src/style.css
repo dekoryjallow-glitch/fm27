@@ -191,7 +191,7 @@ h2 {
   overflow: hidden;
   padding: 2px;
 }
-.foil > span {
+.foil > .foil-art {
   border-radius: inherit;
   clip-path: inherit;
 }
@@ -530,4 +530,28 @@ dialog button {
   .foil:after {
     animation: none;
   }
+}
+
+.foil-art {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  clip-path: inherit;
+}
+.foil-art > span {
+  transform: scaleX(1.37);
+}
+.face > span {
+  transform: scaleX(1.14);
+}
+.f1 .rate {
+  left: auto;
+  right: 7%;
+}
+.f0 .surname {
+  right: 20%;
+}
+.f1 .surname {
+  left: 20%;
 }
