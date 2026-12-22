@@ -18,12 +18,22 @@ const play = (m: Match) => {
   return m;
 };
 
-test("ohne Regeloption bleibt alles beim Regelwerk 0.2.0-a2", () => {
+test("Standard ist Regelwerk 0.3: 3 Angriffe, 1 Druck, xG-Entscheid", () => {
   const m = kickoff(0, 1);
-  assert.equal(m.rules, undefined);
+  assert.deepEqual(m.rules, { attacks: 3, energy: 1, tiebreak: "xg" });
+  assert.equal(m.version, "0.3.0-a1");
   assert.equal(turns(m), 6);
-  assert.deepEqual(m.energy, [3, 3]);
+  assert.deepEqual(m.energy, [1, 1]);
   assert.equal(play(m).log.length, 6);
+});
+
+test("ungültige Regeln werden abgelehnt", () => {
+  for (const bad of [
+    { attacks: 5, energy: 1, tiebreak: "xg" },
+    { attacks: 3, energy: -1, tiebreak: "xg" },
+    { attacks: 3, energy: 1, tiebreak: "elfmeter" },
+  ])
+    assert.throws(() => kickoff(0, 1, orders(), bad as unknown as Rules));
 });
 
 test("vier Angriffe verlängern das Match auf acht Züge", () => {

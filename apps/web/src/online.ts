@@ -1,4 +1,10 @@
-import { validOrder } from "../../../packages/game-engine/index.ts";
+import {
+  validOrder,
+  defaultRules,
+} from "../../../packages/game-engine/index.ts";
+
+// Both devices resolve turns locally, so they must play the same rulebook.
+const RULES = JSON.stringify(defaultRules);
 import type { Id, Move } from "../../../packages/game-types/index.ts";
 
 type Team = { id: Id; order: number[]; name?: string; registered?: boolean };
@@ -174,6 +180,10 @@ export function connect(
     check(data.game === game && data.round === round);
     if (data.kind === "hello") {
       check(!opponent);
+      if (data.rules !== RULES)
+        return fail(
+          "Ihr spielt unterschiedliche Spielversionen. Bitte ladet beide die Seite neu.",
+        );
       if (!host) {
         check(
           typeof data.series === "string" &&
@@ -231,7 +241,9 @@ export function connect(
       "Der Verbindungsaufbau dauert zu lange. Probiert ein anderes Netz.",
     );
     channel.on("open", () =>
-      enqueue(() => send({ kind: "hello", series, team: team(local) })),
+      enqueue(() =>
+        send({ kind: "hello", series, team: team(local), rules: RULES }),
+      ),
     );
     channel.on("data", (data) => enqueue(() => receive(data)));
     channel.on("close", () => fail());

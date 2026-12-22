@@ -25,7 +25,7 @@ export type Event = {
   goal: boolean;
   reason: string;
 };
-/** Optional rule variants for balancing experiments. Missing = rulebook 0.2.0-a2. */
+/** Rule set of a match. The rulebook default is defaultRules in the engine. */
 export type Rules = {
   /** Attacks per side. The match lasts twice as many turns. */
   attacks: 3 | 4;
@@ -35,7 +35,7 @@ export type Rules = {
   tiebreak: "none" | "xg";
 };
 export type Match = {
-  version: "0.2.0-a2";
+  version: "0.3.0-a1";
   teams: [Id, Id];
   orders: [number[], number[]];
   score: [number, number];

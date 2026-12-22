@@ -7,6 +7,7 @@ import {
   bot,
 } from "../packages/game-engine/index.ts";
 import { teams, matrix } from "../packages/game-data/index.ts";
+import { classicRules, defaultOrder } from "../packages/game-engine/index.ts";
 import type { Slot } from "../packages/game-types/index.ts";
 const move = (card: Slot, boost = false) => ({ card, boost });
 test("36 Spieler und symmetrische Matrix", () => {
@@ -34,8 +35,8 @@ test("zwei Chancen, getrennte Decks und kein doppelter Einsatz", () => {
   assert.equal(m.score[0], 1);
   assert.equal(m.chances[0], 0);
 });
-test("Druck und Abpfiff", () => {
-  let m = kickoff(1, 2);
+test("Druck und Abpfiff (Regelwerk 0.2 mit drei Druckpunkten)", () => {
+  let m = kickoff(1, 2, [defaultOrder(), defaultOrder()], classicRules);
   for (let i = 0; i < 6; i++) {
     const x = move(available(m, 0)[0], i < 3),
       y = move(available(m, 1)[0]);
@@ -47,4 +48,13 @@ test("Druck und Abpfiff", () => {
   assert.equal(m.energy[0], 0);
   assert.throws(() => bot(m, 1, Math.random));
   assert.throws(() => resolveTurn(m, move(3), move(3)));
+});
+
+test("Regelwerk 0.3: ein Druckpunkt pro Team", () => {
+  let m = kickoff(0, 1);
+  assert.deepEqual(m.energy, [1, 1]);
+  m = resolveTurn(m, move(0, true), move(0));
+  assert.equal(m.energy[0], 0);
+  assert.throws(() => resolveTurn(m, move(1, true), move(1)));
+  assert.equal(resolveTurn(m, move(1), move(1, true)).energy[1], 0);
 });

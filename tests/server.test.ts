@@ -68,12 +68,33 @@ test("Konten, Freunde und Matchberichte bleiben nach einem Neustart erhalten", a
   const draw = { matchId: "b".repeat(32), goals: 0, against: 0 };
   await call("result", { ...draw, opponent: "Alice" }, bob.session);
   await call("result", { ...draw, opponent: "Bob" }, alice.session);
+  // Rulebook 0.3: 1:1, but Bob had more chances and wins.
+  const level = { matchId: "c".repeat(32), goals: 1, against: 1 };
+  const bobView = {
+    ...level,
+    opponent: "Alice",
+    chances: 2,
+    chancesAgainst: 1,
+  };
+  await call("result", { ...bobView, chances: 0 }, bob.session, 400);
+  await call("result", bobView, bob.session);
+  await call(
+    "result",
+    { ...level, opponent: "Bob", chances: 2, chancesAgainst: 2 },
+    alice.session,
+    409,
+  );
+  await call(
+    "result",
+    { ...level, opponent: "Bob", chances: 1, chancesAgainst: 2 },
+    alice.session,
+  );
   api.close();
   api = openApp(db);
   const saved = await call("me", undefined, alice.session);
   assert.deepEqual(saved.leaderboard, [
-    { username: "Alice", wins: 1, draws: 1, losses: 0, points: 4 },
-    { username: "Bob", wins: 0, draws: 1, losses: 1, points: 1 },
+    { username: "Alice", wins: 1, draws: 1, losses: 1, points: 4 },
+    { username: "Bob", wins: 1, draws: 1, losses: 1, points: 4 },
   ]);
   assert.deepEqual(saved.club, { xp: 99 });
   assert.deepEqual(saved.friends, ["Bob"]);

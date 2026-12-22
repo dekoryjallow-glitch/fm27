@@ -95,11 +95,10 @@ export function draw(c: ClubSave, rng = Math.random) {
 export const level = (xp: number) => 1 + Math.floor(xp / 150);
 export function reward(
   c: ClubSave,
-  goals: number,
-  against: number,
+  /** 0 win, 1 draw, 2 loss (after the chance tiebreak). */
+  k: 0 | 1 | 2,
   rival?: string,
 ) {
-  const k = goals > against ? 0 : goals === against ? 1 : 2;
   const xp = c.xp + [75, 50, 35][k],
     record: ClubSave["record"] = [...c.record];
   record[k]++;

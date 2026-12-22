@@ -54,13 +54,27 @@ export function openApp(path: string, secure = true) {
    id TEXT PRIMARY KEY, first TEXT NOT NULL REFERENCES players(name), second TEXT NOT NULL REFERENCES players(name),
    a INTEGER NOT NULL, b INTEGER NOT NULL, confirmed INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL
  );
- CREATE VIEW IF NOT EXISTS table_points AS
+ `);
+  // Rulebook 0.3: a level score is decided by chances (xa/xb). Older rows count 0.
+  const columns = db.prepare("PRAGMA table_info(matches)").all() as {
+    name: string;
+  }[];
+  for (const c of ["xa", "xb"])
+    if (!columns.some((x) => x.name === c))
+      db.exec(`ALTER TABLE matches ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`);
+  db.exec(`
+ DROP VIEW IF EXISTS table_points;
+ CREATE VIEW table_points AS
    WITH results AS (
-     SELECT first AS username,a AS goals,b AS conceded FROM matches WHERE confirmed=1
-     UNION ALL SELECT second,b,a FROM matches WHERE confirmed=1
+     SELECT first AS username,
+       CASE WHEN a>b OR (a=b AND xa>xb) THEN 0 WHEN a=b AND xa=xb THEN 1 ELSE 2 END AS k
+       FROM matches WHERE confirmed=1
+     UNION ALL SELECT second,
+       CASE WHEN b>a OR (a=b AND xb>xa) THEN 0 WHEN a=b AND xa=xb THEN 1 ELSE 2 END
+       FROM matches WHERE confirmed=1
    )
-   SELECT username,SUM(goals>conceded) AS wins,SUM(goals=conceded) AS draws,SUM(goals<conceded) AS losses,
-     SUM(CASE WHEN goals>conceded THEN 3 WHEN goals=conceded THEN 1 ELSE 0 END) AS points
+   SELECT username,SUM(k=0) AS wins,SUM(k=1) AS draws,SUM(k=2) AS losses,
+     SUM(CASE k WHEN 0 THEN 3 WHEN 1 THEN 1 ELSE 0 END) AS points
    FROM results GROUP BY username;
  `);
   const leaderboard = db.prepare(
@@ -81,24 +95,30 @@ export function openApp(path: string, secure = true) {
     other: string,
     a: number,
     b: number,
+    xa: number,
+    xb: number,
   ) {
     // First report fixes both participants and the direction of their scores.
     db.exec("BEGIN IMMEDIATE");
     try {
       db.prepare(
-        "INSERT OR IGNORE INTO matches(id,first,second,a,b,created) VALUES(?,?,?,?,?,?)",
-      ).run(id, player, other, a, b, Date.now());
+        "INSERT OR IGNORE INTO matches(id,first,second,a,b,xa,xb,created) VALUES(?,?,?,?,?,?,?,?)",
+      ).run(id, player, other, a, b, xa, xb, Date.now());
       const row = db.prepare("SELECT * FROM matches WHERE id=?").get(id)!;
       const same =
         row.first === player &&
         row.second === other &&
         a === row.a &&
-        b === row.b;
+        b === row.b &&
+        xa === row.xa &&
+        xb === row.xb;
       const mirror =
         row.first === other &&
         row.second === player &&
         a === row.b &&
-        b === row.a;
+        b === row.a &&
+        xa === row.xb &&
+        xb === row.xa;
       check(same || mirror, 409, "Ergebnisse stimmen nicht überein.");
       if (mirror && !row.confirmed)
         db.prepare("UPDATE matches SET confirmed=1 WHERE id=?").run(id);
@@ -275,6 +295,9 @@ export function openApp(path: string, secure = true) {
               ).run(user, other);
             } else {
               const { matchId, goals, against } = data;
+              // Clients before rulebook 0.3 send no chances: count goals only.
+              const chances = data.chances ?? goals,
+                chancesAgainst = data.chancesAgainst ?? against;
               check(
                 typeof matchId === "string" &&
                   /^[a-z0-9_-]{16,100}$/i.test(matchId),
@@ -284,13 +307,25 @@ export function openApp(path: string, secure = true) {
               check(
                 typeof goals === "number" &&
                   typeof against === "number" &&
-                  [goals, against].every(
+                  typeof chances === "number" &&
+                  typeof chancesAgainst === "number" &&
+                  [goals, against, chances, chancesAgainst].every(
                     (n) => Number.isInteger(n) && n >= 0 && n <= 3,
-                  ),
+                  ) &&
+                  goals <= chances &&
+                  against <= chancesAgainst,
                 400,
                 "Ungültiger Spielstand.",
               );
-              status = confirm(matchId, user, other, goals, against);
+              status = confirm(
+                matchId,
+                user,
+                other,
+                goals,
+                against,
+                chances,
+                chancesAgainst,
+              );
             }
           } else check(false, 404, "Unbekannte Route.");
         }

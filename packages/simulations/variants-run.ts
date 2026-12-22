@@ -12,14 +12,17 @@ import {
 } from "./strategies.ts";
 
 const variants: [string, Rules][] = [
-  ["Heute: 3 Angriffe, 3 Druck", { attacks: 3, energy: 3, tiebreak: "none" }],
+  [
+    "Regelwerk 0.2: 3 Angriffe, 3 Druck",
+    { attacks: 3, energy: 3, tiebreak: "none" },
+  ],
   [
     "3 Angriffe, 3 Druck, xG-Entscheid",
     { attacks: 3, energy: 3, tiebreak: "xg" },
   ],
   ["3 Angriffe, 1 Druck", { attacks: 3, energy: 1, tiebreak: "none" }],
   [
-    "3 Angriffe, 1 Druck, xG-Entscheid",
+    "Regelwerk 0.3: 3 Angriffe, 1 Druck, xG-Entscheid",
     { attacks: 3, energy: 1, tiebreak: "xg" },
   ],
   [

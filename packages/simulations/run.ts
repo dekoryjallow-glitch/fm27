@@ -1,4 +1,10 @@
-import { kickoff, resolveTurn, bot } from "../game-engine/index.ts";
+import {
+  kickoff,
+  resolveTurn,
+  bot,
+  turns,
+  winner,
+} from "../game-engine/index.ts";
 import type { Id } from "../game-types/index.ts";
 let seed = 27;
 const random = () =>
@@ -14,15 +20,15 @@ for (const i of ids)
       losses = 0;
     for (let n = 0; n < 2000; n++) {
       let m = kickoff(i, j);
-      while (m.log.length < 6)
+      while (m.log.length < turns(m))
         m = resolveTurn(m, bot(m, 0, random), bot(m, 1, random));
-      const [a, b] = m.score;
-      if (a > b) {
+      const w = winner(m);
+      if (w === 0) {
         wins++;
         home++;
-      } else if (b > a) losses++;
+      } else if (w === 1) losses++;
       else draws++;
-      goals += a + b;
+      goals += m.score[0] + m.score[1];
       total++;
     }
     console.log(i + " vs " + j, { wins, losses });
