@@ -1,10 +1,32 @@
 import { teams, cards, matrix } from "../game-data/index.ts";
 import type { Match, Id, Side, Move, Slot } from "../game-types/index.ts";
-export function kickoff(home: Id, away: Id): Match {
+export const defaultOrder = () => Array.from({ length: 12 }, (_, i) => i);
+export function validOrder(input: unknown): input is number[] {
+  return (
+    Array.isArray(input) &&
+    input.length === 12 &&
+    input[0] === 0 &&
+    new Set(input).size === 12 &&
+    Array.from(input).every((i) => Number.isInteger(i) && i >= 0 && i < 12)
+  );
+}
+export function kickoff(
+  home: Id,
+  away: Id,
+  orders: [number[], number[]] = [defaultOrder(), defaultOrder()],
+): Match {
+  if (
+    !Array.isArray(orders) ||
+    orders.length !== 2 ||
+    !validOrder(orders[0]) ||
+    !validOrder(orders[1])
+  )
+    throw Error("Ungültige Aufstellung");
   if (![home, away].every((i) => Number.isInteger(i) && teams[i]))
     throw Error("Ungültiges Team");
   return {
-    version: "0.2.0-a1",
+    version: "0.2.0-a2",
+    orders: [[...orders[0]], [...orders[1]]],
     teams: [home, away],
     score: [0, 0],
     chances: [0, 0],
@@ -37,8 +59,8 @@ export function resolveTurn(m: Match, home: Move, away: Move): Match {
     def = { ...moves[d] };
   const first = cards[0][off.card],
     second = cards[1][def.card];
-  const passer = teams[m.teams[a]].players[first[4]],
-    stopper = teams[m.teams[d]].players[second[4]];
+  const passer = teams[m.teams[a]].players[m.orders[a][first[4]]],
+    stopper = teams[m.teams[d]].players[m.orders[d][second[4]]];
   const diff = passer.skill - stopper.skill;
   const base = matrix[off.card][def.card];
   // Only a neutral tactical pairing can be decided by a large rating gap.

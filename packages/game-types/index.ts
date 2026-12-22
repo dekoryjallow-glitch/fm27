@@ -26,8 +26,9 @@ export type Event = {
   reason: string;
 };
 export type Match = {
-  version: "0.2.0-a1";
+  version: "0.2.0-a2";
   teams: [Id, Id];
+  orders: [number[], number[]];
   score: [number, number];
   chances: [number, number];
   energy: [number, number];
