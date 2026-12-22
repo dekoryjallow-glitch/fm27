@@ -17,7 +17,7 @@ function Foil() {
   return (
     <div className="px9-foil" aria-hidden="true">
       <div className="px9-label">
-        FALSCHE 9 <span>01 / 36</span>
+        F9 <span>01 / 36</span>
       </div>
       <svg viewBox="0 0 220 200" fill="none">
         {Array.from({ length: 16 }, (_, i) => (

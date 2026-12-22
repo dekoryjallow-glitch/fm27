@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openApp } from "../server/index.ts";
-import { mkdtempSync, rmSync } from "node:fs";
+import { makeServer, openApp } from "../server/index.ts";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 test("Konten, Freunde und Matchberichte bleiben nach einem Neustart erhalten", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "f9test-"));
@@ -110,5 +111,32 @@ test("Konten, Freunde und Matchberichte bleiben nach einem Neustart erhalten", a
   assert.equal(
     (await call("login", { username: "alice", ...pw })).user,
     "Alice",
+  );
+});
+
+test("Der Server liefert Logo und Favicon mit SVG-Typ aus", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "f9test-"));
+  const web = join(dir, "web");
+  mkdirSync(web);
+  for (const file of ["logo.svg", "favicon.svg", "other.svg"])
+    writeFileSync(join(web, file), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  const app = openApp(join(dir, "league.sqlite"));
+  const server = makeServer(app, "http://localhost", pathToFileURL(web + "/"));
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  t.after(() => {
+    server.close();
+    app.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const { port } = server.address() as { port: number };
+  for (const file of ["logo.svg", "favicon.svg"]) {
+    const res = await fetch("http://127.0.0.1:" + port + "/" + file);
+    assert.equal(res.status, 200, file);
+    assert.equal(res.headers.get("content-type"), "image/svg+xml", file);
+    assert.match(await res.text(), /^<svg /, file);
+  }
+  assert.equal(
+    (await fetch("http://127.0.0.1:" + port + "/other.svg")).status,
+    404,
   );
 });
