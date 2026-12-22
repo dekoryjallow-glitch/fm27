@@ -379,7 +379,7 @@ function App() {
     >
       <header className="top">
         <div className="brand">
-          FALSCHE <i>9</i>
+          <img className="logo" src="logo.svg" alt="Falsche 9" />
         </div>
         <button className="quiet" onClick={() => rules.current?.showModal()}>
           Regeln

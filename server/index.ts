@@ -363,7 +363,11 @@ const mime: Record<string, string> = {
   svg: "image/svg+xml",
   woff2: "font/woff2",
 };
-export function makeServer(app: ReturnType<typeof openApp>, origin: string) {
+export function makeServer(
+  app: ReturnType<typeof openApp>,
+  origin: string,
+  root = new URL("../apps/web/dist/", import.meta.url),
+) {
   return createServer(async (req, res) => {
     try {
       const path = new URL(req.url ?? "/", origin).pathname;
@@ -399,6 +403,7 @@ export function makeServer(app: ReturnType<typeof openApp>, origin: string) {
         !["GET", "HEAD"].includes(req.method ?? "") ||
         !(
           file === "index.html" ||
+          /^(logo|favicon)\.svg$/.test(file) ||
           /^assets\/[A-Za-z0-9_-]+\.[a-z0-9]+$/.test(file)
         )
       ) {
@@ -406,15 +411,15 @@ export function makeServer(app: ReturnType<typeof openApp>, origin: string) {
         res.end();
         return;
       }
-      const asset = await readFile(
-        new URL("../apps/web/dist/" + file, import.meta.url),
-      );
+      const asset = await readFile(new URL(file, root));
       res.writeHead(200, {
         "Content-Type": type,
         "Cache-Control":
           file === "index.html"
             ? "no-cache"
-            : "public, max-age=31536000, immutable",
+            : file.startsWith("assets/")
+              ? "public, max-age=31536000, immutable"
+              : "public, max-age=3600",
       });
       res.end(
         req.method === "HEAD"
