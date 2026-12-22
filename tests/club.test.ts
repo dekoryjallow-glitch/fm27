@@ -18,13 +18,13 @@ test("Packs are single-use, resumable and contain three distinct cards including
     assert.ok(grade(next.pending[2]) >= 2);
     assert.ok(validSave(next));
     assert.equal(draw(next), next);
-    c = reward({ ...next, pending: [] }, 1, 0, "Union");
+    c = reward({ ...next, pending: [] }, 0, "Union");
   }
   assert.ok(c.counts.every(Boolean));
   assert.equal(c.rivals[0].w, 36);
 });
 test("level rewards and signature progression", () => {
-  let c = reward(reward(fresh(), 2, 1), 2, 1);
+  let c = reward(reward(fresh(), 0), 0);
   assert.equal(c.packs, 5);
   assert.equal(c.xp, 150);
   c.counts[8] = 4;

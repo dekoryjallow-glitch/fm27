@@ -1,5 +1,18 @@
 import { teams, cards, matrix } from "../game-data/index.ts";
-import type { Match, Id, Side, Move, Slot } from "../game-types/index.ts";
+import type {
+  Match,
+  Id,
+  Side,
+  Move,
+  Slot,
+  Rules,
+} from "../game-types/index.ts";
+/** Rulebook 0.3.0: three attacks each, one pressure joker, chances decide a level score. */
+export const defaultRules: Rules = { attacks: 3, energy: 1, tiebreak: "xg" };
+/** Rulebook 0.2.0-a2, kept for balancing comparisons. */
+export const classicRules: Rules = { attacks: 3, energy: 3, tiebreak: "none" };
+/** Number of turns in this match (both sides together). */
+export const turns = (m: Match) => 2 * (m.rules?.attacks ?? 3);
 export const defaultOrder = () => Array.from({ length: 12 }, (_, i) => i);
 export function validOrder(input: unknown): input is number[] {
   return (
@@ -14,6 +27,7 @@ export function kickoff(
   home: Id,
   away: Id,
   orders: [number[], number[]] = [defaultOrder(), defaultOrder()],
+  rules: Rules = defaultRules,
 ): Match {
   if (
     !Array.isArray(orders) ||
@@ -24,19 +38,29 @@ export function kickoff(
     throw Error("Ungültige Aufstellung");
   if (![home, away].every((i) => Number.isInteger(i) && teams[i]))
     throw Error("Ungültiges Team");
+  if (
+    !rules ||
+    ![3, 4].includes(rules.attacks) ||
+    !Number.isInteger(rules.energy) ||
+    rules.energy < 0 ||
+    rules.energy > 8 ||
+    !["none", "xg"].includes(rules.tiebreak)
+  )
+    throw Error("Ungültige Regeln");
   return {
-    version: "0.2.0-a2",
+    version: "0.3.0-a1",
     orders: [[...orders[0]], [...orders[1]]],
     teams: [home, away],
     score: [0, 0],
     chances: [0, 0],
-    energy: [3, 3],
+    energy: [rules.energy, rules.energy],
     log: [],
+    rules: { ...rules },
   };
 }
 export const attacking = (m: Match) => (m.log.length % 2) as Side;
 export function available(m: Match, s: Side) {
-  if (m.log.length >= 6) return [];
+  if (m.log.length >= turns(m)) return [];
   const used = m.log.map((e) => (e.attack === s ? e.off.card : e.def.card));
   const sameRole = used.filter((_, i) => i % 2 === m.log.length % 2);
   return ([0, 1, 2, 3] as Slot[]).filter((i) => !sameRole.includes(i));
@@ -123,6 +147,28 @@ export function bot(m: Match, s: Side, random: () => number): Move {
   if (!options.length) throw Error("Abpfiff");
   return {
     card: options[Math.floor(random() * options.length)],
-    boost: random() < m.energy[s] / (6 - m.log.length),
+    boost: random() < m.energy[s] / (turns(m) - m.log.length),
   };
 }
+
+/** Winner after the final whistle, or null for a draw. Applies the tiebreak rule. */
+export function winner(m: Match): Side | null {
+  const [a, b] = m.score;
+  if (a !== b) return a > b ? 0 : 1;
+  if (m.rules?.tiebreak === "xg") {
+    const [x, y] = xg(m);
+    if (x !== y) return x > y ? 0 : 1;
+  }
+  return null;
+}
+/** Chances created per side so far: every attack with power 1 or more, goals included. */
+export function xg(m: Match): [number, number] {
+  const n: [number, number] = [0, 0];
+  for (const e of m.log) if (e.power >= 1) n[e.attack]++;
+  return n;
+}
+/** Match result for one side: 0 win, 1 draw, 2 loss. */
+export const outcome = (m: Match, s: Side): 0 | 1 | 2 => {
+  const w = winner(m);
+  return w === null ? 1 : w === s ? 0 : 2;
+};

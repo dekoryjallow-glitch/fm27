@@ -9,6 +9,9 @@ import {
   bot,
   defaultOrder,
   validOrder,
+  winner,
+  outcome,
+  xg,
 } from "../../../packages/game-engine/index.ts";
 import type {
   Id,
@@ -120,11 +123,11 @@ function App() {
     rewarded.current = m;
     const me = mode === "guest" ? 1 : 0,
       goals = m.score[me],
-      against = m.score[1 - me];
+      against = m.score[1 - me],
+      [made, allowed] = me ? xg(m).reverse() : xg(m);
     const next = reward(
       c,
-      goals,
-      against,
+      outcome(m, me),
       online ? rival.current.name : undefined,
     );
     if (mode === "cpu" && !against)
@@ -150,6 +153,8 @@ function App() {
         opponent: rival.current.name,
         goals,
         against,
+        chances: made,
+        chancesAgainst: allowed,
       });
   }, [m]);
   function fx(k: Parameters<typeof cue>[0]) {
@@ -416,9 +421,18 @@ function App() {
           stärkeren Spieler.
         </p>
         <p>
-          Drei Druckpunkte pro Team. Einsatz im Angriff +1, in der Abwehr −1. Ab
-          2 fällt ein Tor. Genau 1 ergibt eine Chance. Zwei Chancen werden zu
+          Ab 2 fällt ein Tor. Genau 1 ergibt eine Chance. Zwei Chancen werden zu
           einem Tor.
+        </p>
+        <p>
+          Jedes Team hat einen Druckpunkt für das ganze Match. Im Angriff macht
+          er deinen Zug um 1 stärker, in der Abwehr den gegnerischen um 1
+          schwächer. Setzt ihn gut ein.
+        </p>
+        <p>
+          Steht es nach sechs Zügen unentschieden, gewinnt das Team mit mehr
+          Chancen. Jeder Angriff mit mindestens 1 zählt als Chance, Tore
+          eingeschlossen. Sonst bleibt es remis.
         </p>
         <button
           className="soft"
@@ -606,8 +620,10 @@ function App() {
                 {sideLabel(i)} · {teams[m.teams[i]].short}
               </small>
               <b>{board.score[i]}</b>
+              <small>Druck {board.energy[i] ? "✓" : "–"}</small>
               <small>
-                {board.energy[i]} Druck · {board.chances[i]} Chance
+                Chancen {xg(board)[i]}
+                {board.chances[i] ? " · 1 offen" : ""}
               </small>
             </div>
           ))}
@@ -690,7 +706,7 @@ function App() {
               disabled={!m.energy[s]}
               onClick={() => push(!boost)}
             >
-              {boost ? "✓ " : ""}Druck · {m.energy[s]}/3
+              {boost ? "✓ " : ""}Druck · {m.energy[s]}/{m.rules?.energy ?? 1}
             </button>
             <button disabled={card === null} className="primary" onClick={lock}>
               Festlegen →
@@ -746,11 +762,18 @@ function App() {
       {phase === "end" && (
         <>
           <h2>
-            {m.score[0] === m.score[1]
+            {winner(m) === null
               ? "Remis"
-              : teams[m.teams[m.score[0] > m.score[1] ? 0 : 1]].name +
-                " gewinnt"}
+              : teams[m.teams[winner(m)!]].name + " gewinnt"}
           </h2>
+          {m.score[0] === m.score[1] && (
+            <p className="tiebreak">
+              {m.score[0]}:{m.score[1]} · Chancen {xg(m)[0]}:{xg(m)[1]}
+              {winner(m) === null
+                ? " · Gleich viele Chancen"
+                : " · Entschieden nach Chancen"}
+            </p>
+          )}
           <div className="xpbonus">{prize}</div>
           {online && (
             <p>
