@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#080d14"><title>FM27 · Flutlichtduell</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#06090f;color:#f3f7ff;font:15px system-ui;--mint:#75ffca;--pink:#ffa77e}main{max-width:510px;margin:auto;padding:16px 16px 30px;background:radial-gradient(ellipse at 50% 20%,#17273a,transparent 58%),#090e16;min-height:100svh;text-align:center}header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}header{margin-bottom:18px}strong,h1,h2{font:italic 1000 30px/.95 Arial;letter-spacing:-1.6px;margin:0}h1{font-size:clamp(39px,12vw,60px)}h2{font-size:32px;margin:14px 0}em,.mint{color:var(--mint)}small,label{display:block;color:#a8bed1;font:bold 10px monospace;letter-spacing:1.6px;text-transform:uppercase}p{color:#bbcad9;line-height:1.5;margin:12px auto 20px;max-width:36ch}button,input{font:700 15px system-ui;border:1px solid #364354;border-radius:12px;color:inherit;background:linear-gradient(160deg,#1d2938,#101621);padding:14px 8px;cursor:pointer;width:100%;margin:4px 0;touch-action:manipulation}button:active{transform:scale(.97)}button:disabled{opacity:.42}.cta{background:var(--mint);color:#061b17;border-color:transparent}.mini{width:auto;padding:9px 13px;font-size:13px}input{text-align:center;text-transform:uppercase;letter-spacing:4px;min-width:0}.hero{position:relative;margin:0 -16px;overflow:hidden;background:radial-gradient(ellipse at bottom,#275564,transparent 70%)}.hero svg{display:block;width:100%;height:clamp(200px,33svh,315px)}.hero:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 77%,#101b29);pointer-events:none}.score{font:bold 36px monospace}.side{width:32%;font-weight:850;font-size:14px}.pink{color:var(--pink)}.pitch{position:relative;border:1px solid #658e9777;height:clamp(174px,30svh,282px);margin:14px 0;border-radius:14px;background:repeating-linear-gradient(#ffffff04 0 12.5%,transparent 12.5% 25%),radial-gradient(ellipse,#163a41,#0c212a);overflow:hidden}.pitch svg{width:100%;height:100%}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.card{padding:10px 0;font-size:13px}.card svg{display:block;margin:auto;width:60px;height:53px}.sel{border-color:var(--mint);box-shadow:inset 0 0 22px #75ffca26;color:var(--mint)}.hint{font-size:14px;min-height:44px;margin:8px auto}.panel{padding:16px;background:#111b28;border:1px solid #29394c;border-radius:15px;margin:14px 0}hr{border:0;border-top:1px solid #29394c}dialog{background:#101a28;color:white;border:1px solid #435369;border-radius:16px;max-width:min(92vw,410px)}dialog::backdrop{background:#020508dd}b{color:white}.log{font:13px monospace;padding:10px 0;border-bottom:1px solid #263343}.light{filter:drop-shadow(0 0 7px #b5edff)}.enter{animation:appear .32s ease-out}@keyframes appear{from{opacity:.3;transform:translateY(7px)}}
+</style>
+<main><header><strong>FM<em>27</em></strong><small>Floodlight Obsidian</small><button class="mini" onclick="help.showModal()">Regeln</button></header><div id="view"></div></main>
+<dialog id="help"><h2>So geht’s</h2><p>Sechs Angriffe, je drei pro Team. Der Hafen FC beginnt. Beide wählen verdeckt und aus Sicht des Angreifers.</p><p><b>Angriff</b> Wähle den Laufweg. Der leuchtende Weg ist besonders gefährlich.</p><p><b>Abwehr</b> Sperre einen Weg. Ein Treffer bei der Vorhersage stoppt jeden Angriff.</p><p>Ein freier, leuchtender Weg bringt ein Tor. Ein anderer freier Weg bringt eine Chance. Zwei Chancen ergeben ein Tor. Offene Chancen bleiben erhalten.</p><p>Nach sechs Angriffen zählt der Spielstand. Ein Remis ist möglich. Es gibt keinen Zeitdruck.</p><button class="cta" onclick="help.close()">Verstanden</button></dialog>
+<script>
+const v=document.querySelector('#view'),names=['Hafen FC','Union 04'],ways=['Links','Mitte','Rechts'],colors=['#75ffca','#ffa77e']
+const btn=(label,fn,c='')=>`<button class="${c}" onclick="${fn}">${label}</button>`
+const svg=(body,box='0 0 360 200')=>`<svg viewBox="${box}" aria-hidden="true">${body}</svg>`
+const paths=['M30 52 Q2 35 13 9 L6 15 M13 9 L18 18','M30 52 V7 L22 16 M30 7 L38 16','M30 52 Q58 35 47 9 L54 15 M47 9 L42 18']
+function hero(){
+let lights='',fans=''
+for(let i=0;i<2;i++)lights+=`<g transform="translate(${i?361:0} 0) scale(${i?-1:1} 1)"><path d="M22 18 L100 42 310 234H105Z" fill="url(#beam)"/><g transform="rotate(16 22 18)" class="light">${Array.from({length:36},(_,j)=>`<rect x="${22+j%9*9}" y="${18+Math.floor(j/9)*6}" width="7" height="4" fill="#eaffff"/>`).join('')}</g></g>`
+for(let j=0;j<390;j++)fans+=`<circle cx="${j*71%360}" cy="${155+j*13%39+14*Math.sin(j*71%360/115)}" r=".8" fill="${j%3?'#6194b7':'white'}" opacity=".${j%9}"/>`
+return '<div class="hero">'+svg(`<defs><linearGradient id="beam" x2="0" y2="1"><stop stop-color="#b3eeff" stop-opacity=".42"/><stop offset="1" stop-color="#88ccff" stop-opacity="0"/></linearGradient><linearGradient id="foil" x2=".8" y2="1"><stop stop-color="#f2ffff"/><stop offset=".32" stop-color="#537b9f"/><stop offset=".56" stop-color="#101829"/><stop offset=".78" stop-color="#83ffd8"/><stop offset="1" stop-color="#485074"/></linearGradient></defs>${fans}${lights}<path d="M0 196Q180 224 360 196V260H0" fill="#17423f"/>${[-1,1,0].map((n,i)=>`<g transform="translate(${180+n*83} ${n?137:110}) rotate(${n*15})"><path d="M-58 -76L0 -90 58 -76V57L0 87 -58 57Z" fill="#0b1423" stroke="url(#foil)" stroke-width="3"/><path d="M-51 -69L0 -82 51 -69V52L0 78 -51 52Z" fill="url(#foil)" opacity=".34"/><g transform="translate(-41 -57) scale(1.38)" stroke="${i===1?colors[1]:colors[0]}" fill="none" stroke-width="3" stroke-linecap="round"><path d="${paths[[0,2,1][i]]}"/><circle cx="30" cy="52" r="5" fill="#111827"/></g><text y="47" fill="white" text-anchor="middle" font-family="Arial" font-weight="900" font-style="italic" font-size="17">${['LF','RF','FM27'][i]}</text></g>`).join('')}`,'0 0 360 250')+'</div>'
+}
+let mode,turn,side,pick,score,chances,history,first,hot,actor,peer,conn,room,nonce,other,match=0,ready,remoteReady,token=0
+function home(){
+token++;mode='';if(peer)peer.destroy();conn=peer=null
+v.innerHTML=hero()+'<small class="mint">01 / Taktikduell</small><h1>FLUTLICHT<br>DUELL</h1><p>Sechs Angriffe. Drei Wege. Lies deinen Gegner und finde die Lücke.</p>'+btn('Raum erstellen','online(true)','cta')+'<div class="row"><input aria-label="Raumcode" id="code" placeholder="Raumcode" maxlength="6">'+btn('Beitreten','online(false)')+'</div><hr><div class="row">'+btn('Ein Handy','start(1)')+btn('Gegen CPU','start(2)')+'</div>'
+}
+function start(m){
+mode=m;turn=0;score=[0,0];chances=[0,0];history=[];match++;ready=remoteReady=false;round()
+}
+function round(){
+if(turn===6)return finish()
+hot=[1,0,2,2,0,1][(turn+2*(match%3))%6];first=nonce=other=null;actor=mode===3?side:mode===2?0:turn%2;choose()
+}
+function board(){
+return `<div class="row">${[0,1].map(i=>`<div class="side" style="color:${colors[i]}">${names[i]}<small>${chances[i]?'●':'○'} Chance</small></div>`).join('<div class="score">'+score.join(':')+'</div>')}</div>`
+}
+function pitch(sel=-1,block=-1){
+let a=turn%2
+return '<div class="pitch">'+svg(`<g fill="none" stroke="#90c3c4" opacity=".45"><path d="M12 9H348V191H12Z M123 9V48H237V9 M152 9V24H208V9 M123 191V152H237V191 M152 191V176H208V191 M12 100H348"/><circle cx="180" cy="100" r="28"/></g>${[0,1].map(t=>[[180,15],[84,42],[148,42],[212,42],[276,42],[55,76],[141,74],[219,74],[305,76],[120,90],[240,90]].map(([x,y])=>`<circle cx="${x}" cy="${t?200-y:y}" r="5" fill="${colors[t?a:1-a]}" stroke="#07131c" stroke-width="2"/>`).join('')).join('')}${[0,1,2].map(i=>`<path d="M180 165 Q${180+(i-1)*205} 117 ${180+(i-1)*104} 55" stroke="${i===sel?colors[block<0?actor:a]:i===hot?'#ffde84':'white'}" fill="none" stroke-width="${i===sel?5:2}" opacity="${i===sel||i===hot?1:.4}" stroke-dasharray="${i===sel?'none':'6 5'}"/><text x="${180+(i-1)*104}" y="60" font-size="17" text-anchor="middle" fill="${i===hot?'#ffde84':'white'}">${i===block?'❌':i===hot?'★':'▲'}</text>`).join('')}<circle cx="180" cy="165" r="7" fill="white"/>`)+'</div>'
+}
+function choose(){
+pick=-1;let attack=actor===turn%2
+v.innerHTML=board()+pitch()+'<small>Angriff '+(turn+1)+' / 6 · '+names[actor]+'</small><h2>'+(attack?'Wo greifst du an?':'Welchen Weg sperrst du?')+'</h2><div class="cards">'+ways.map((w,i)=>btn(svg(`<path d="${paths[i]}" stroke="currentColor" fill="none" stroke-width="3"/>${attack?'':'<path d="M8 28 H52" stroke="#ffa77e" stroke-width="6"/>'}`,'0 0 60 60')+w+(i===hot?' ★':''),'selectWay('+i+')','card')).join('')+'</div><p class="hint">★ '+ways[hot]+' bringt frei ein Tor. Jeder andere freie Weg bringt eine Chance.</p><button id="lock" disabled class="cta" onclick="lock()">Taktik bestätigen</button>'+exitBtn()
+}
+function exitBtn(){return btn('Duell verlassen',"if(confirm('Duell beenden?'))home()",'mini')}
+function selectWay(i){
+pick=i;document.querySelectorAll('.card').forEach((el,j)=>el.classList.toggle('sel',i===j));document.querySelector('.pitch').outerHTML=pitch(i);document.querySelector('#lock').disabled=false
+}
+function lock(){
+if(pick<0)return
+if(mode===3)return commit()
+if(mode===1&&first===null){
+first=pick;actor=1-actor;v.innerHTML='<div style="height:20svh"></div><small>Auswahl verdeckt</small><h2>Handy weitergeben</h2><p>'+names[actor]+' verteidigt jetzt.</p>'+btn('Bereit','choose()','cta')+exitBtn();return
+}
+if(mode===1){actor=turn%2;return resolvePlay(first,pick)}
+actor=turn%2;let bot=Math.random()<.54?hot:(hot+1+Math.floor(Math.random()*2))%3
+turn%2?resolvePlay(bot,pick):resolvePlay(pick,bot)
+}
+function resolvePlay(x,y){
+let a=turn%2,goal=false,result='Geblockt',why='Die Abwehr hat den Laufweg gelesen.'
+if(x!==y){
+if(x===hot||++chances[a]===2){
+goal=true;score[a]++;result='TOR!';why=x===hot?'Der gefährliche Weg war frei.':'Zwei Chancen ergeben ein Tor.';if(x!==hot)chances[a]=0
+}else{result='Chance';why='Noch eine Chance für '+names[a]+' ergibt ein Tor.'}
+}
+history.push([x,y,result]);ready=false
+v.innerHTML=board()+pitch(x,y)+'<section class="enter"><small>'+names[a]+' · Angriff '+(turn+1)+'</small><h2 class="mint">'+result+'</h2><p>Angriff '+ways[x]+' · Abwehr '+ways[y]+'<br>'+why+'</p>'+btn(turn===5?'Zum Ergebnis':'Weiter','advance()','cta')+exitBtn()+'</section>'
+}
+function advance(){
+if(mode===3&&turn!==5)return syncNext()
+turn++;round()
+}
+function finish(){
+v.innerHTML=board()+'<h2>'+(score[0]===score[1]?'Remis':names[+(score[1]>score[0])]+' gewinnt')+'</h2><small>Abpfiff · 90′</small><div class="panel">'+history.map(([x,y,r],i)=>`<div class="row log"><span style="color:${colors[i%2]}">${(i+1)*15}′</span><span>${ways[x]} / ${ways[y]}</span><b>${r}</b></div>`).join('')+'</div>'+btn('Revanche','mode===3?syncNext():start(mode)','cta')+btn('Startseite','home()')
+}
+
+function waitScreen(msg){v.innerHTML='<div style="height:16svh"></div><small>Privates Duell</small><h2>'+msg+'</h2>'+exitBtn()}
+function fail(){if(mode===3){mode='';peer?.destroy();v.innerHTML='<h2>Keine Verbindung</h2><p>Prüft Raumcode und Internet. Wenn die Direktverbindung scheitert, könnt ihr auf einem Handy spielen.</p>'+btn('Zurück','home()','cta')}}
+function online(host){
+room=host?crypto.randomUUID().slice(0,6).toUpperCase():document.querySelector('#code').value.trim().toUpperCase()
+if(!/^[A-F0-9]{6}$/.test(room))return alert('Gib den sechsstelligen Raumcode ein.')
+mode=3;match=0;side=host?0:1;let id=++token
+waitScreen('Verbinde …')
+function init(){
+if(token!==id||mode!==3)return
+let p=peer=new Peer(host?'fm27duel-'+room:undefined)
+p.on('error',()=>{if(peer===p)fail()})
+p.on('connection',c=>{if(host&&!conn)attach(c);else c.close()})
+p.on('open',()=>{
+if(host)v.innerHTML='<div style="height:14svh"></div><small>Dein Raumcode</small><h1>'+room+'</h1><p>Dein Freund öffnet dieselbe Seite und gibt den Code ein. Lass dieses Fenster offen.</p>'+btn('Einladung teilen','shareRoom()','cta')+exitBtn()
+else attach(p.connect('fm27duel-'+room,{reliable:true}))
+})
+function attach(c){
+conn=c;c.on('open',()=>{if(peer===p)start(3)})
+c.on('data',d=>{if(peer===p)receive(d).catch(fail)})
+c.on('close',()=>{if(peer===p)fail()});c.on('error',()=>{if(peer===p)fail()})
+setTimeout(()=>{if(peer===p&&!c.open)fail()},16000)
+}
+}
+if(window.Peer)return init()
+let s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';s.onload=init;s.onerror=()=>{if(token===id)fail()};document.head.append(s)
+}
+async function shareRoom(){
+let text='FM27 · Raumcode '+room+' '+location.href
+try{if(navigator.share)await navigator.share({text});else await navigator.clipboard.writeText(text)}catch(e){if(e.name!=='AbortError')prompt('Einladung kopieren',text)}
+}
+async function digest(i,n){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode([match,turn,i,n].join('/'))))).join('.')}
+function send(data){conn.send({...data,match,turn})}
+async function commit(){
+waitScreen('Taktik verdeckt')
+let id=token,n=crypto.randomUUID(),hash=await digest(pick,n)
+if(id!==token||mode!==3)return
+nonce=n;send({hash});if(other)send({pick,nonce})
+}
+async function receive(d){
+if(mode!==3||d.match!==match)return
+if(d.next&&d.turn===6&&turn===5){remoteReady=true;return}
+if(d.turn!==turn)return
+if(d.next){remoteReady=true;if(ready)move();return}
+if(d.hash&&!other){other=d.hash;if(nonce)send({pick,nonce});return}
+if(d.nonce&&other&&nonce&&[0,1,2].includes(d.pick)){
+let id=token,hash=await digest(d.pick,d.nonce)
+if(id!==token||mode!==3)return
+if(hash!==other)return fail()
+nonce=null;actor=turn%2;side===actor?resolvePlay(pick,d.pick):resolvePlay(d.pick,pick)
+}
+}
+function syncNext(){ready=true;send({next:true});if(remoteReady)move();else waitScreen('Warte auf Gegner …')}
+function move(){ready=remoteReady=false;if(turn===6)start(3);else{turn++;round()}}
+home()
+</script></html>
