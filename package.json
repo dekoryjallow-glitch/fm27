@@ -14,18 +14,19 @@
     "simulate": "node packages/simulations/run.ts",
     "check": "npm run typecheck && npm test && npm run build && npm run simulate",
     "agent": "node scripts/agent.mjs",
-    "start": "node server/index.ts"
+    "start": "node server/index.ts",
+    "simulate:strategies": "node packages/simulations/strategies-run.ts"
   },
   "dependencies": {
     "react": "19.2.6",
     "react-dom": "19.2.6"
   },
   "devDependencies": {
+    "@types/node": "24.19.2",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
-    "@types/node": "24.19.2",
+    "prettier": "3.9.9",
     "typescript": "5.9.3",
-    "vite": "8.3.6",
-    "prettier": "3.9.9"
+    "vite": "8.3.6"
   }
 }
