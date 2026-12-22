@@ -23,9 +23,16 @@ import { Portrait } from "./Portrait";
 import { connect } from "./online";
 import { unlock, cue } from "./audio";
 import "./style.css";
+import Pack from "./Pack";
+import { Profile, Collection, useClub } from "./Hub";
+import { draw, level, bonuses, reward, signature, tier } from "./club";
+import { atmosphere } from "./audio";
 
 type Phase =
   | "home"
+  | "pack"
+  | "profile"
+  | "collection"
   | "lineup"
   | "online"
   | "room"
@@ -87,6 +94,64 @@ function App() {
     r = s === a ? 0 : 1;
   const online = mode === "host" || mode === "guest";
   const club = teams[ids[0]];
+  const hub = useClub(),
+    { c, commit } = hub;
+  const rewarded = useRef<Match | null>(null);
+  const rival = useRef({ matchId: "", name: "", registered: false });
+  const [prize, award] = useState("");
+  function openPack() {
+    const next = draw(c);
+    if (!next.pending.length) return;
+    if (c !== next) commit(next);
+    go("pack");
+  }
+  function assign(n: number) {
+    const id = Math.floor(n / 12) as Id,
+      slot = signature(n)?.[4] ?? 0;
+    const v = initial(id),
+      at = v.indexOf(n % 12);
+    [v[at], v[slot]] = [v[slot], v[at]];
+    save("team" + id, JSON.stringify(v));
+    changeTeam(0, id);
+    lineup(0);
+  }
+  useEffect(() => {
+    if (t !== 6 || rewarded.current === m) return;
+    rewarded.current = m;
+    const me = mode === "guest" ? 1 : 0,
+      goals = m.score[me],
+      against = m.score[1 - me];
+    const next = reward(
+      c,
+      goals,
+      against,
+      online ? rival.current.name : undefined,
+    );
+    if (mode === "cpu" && !against)
+      next.xp += tier(c.counts[m.teams[0] * 12]) * 5;
+    next.packs = c.packs + 1 + level(next.xp) - level(c.xp);
+    award(
+      "+" +
+        (next.xp - c.xp) +
+        " XP · +" +
+        (next.packs - c.packs) +
+        " Pack" +
+        (next.packs - c.packs > 1 ? "s · Level " + level(next.xp) : ""),
+    );
+    commit(next);
+    if (
+      online &&
+      hub.account.user &&
+      rival.current.registered &&
+      rival.current.name !== hub.account.user
+    )
+      void hub.auth("result", {
+        matchId: rival.current.matchId,
+        opponent: rival.current.name,
+        goals,
+        against,
+      });
+  }, [m]);
   function fx(k: Parameters<typeof cue>[0]) {
     cue(k, sound, haptic);
   }
@@ -95,12 +160,14 @@ function App() {
   }, [phase]);
   useEffect(() => {
     if (phase !== "replay" || !last || ended || reduced) return;
+    const stop = atmosphere(sound);
     const x = setTimeout(() => fx("kick"), 1850),
       y = setTimeout(
         () => fx(last.goal ? "goal" : "save"),
-        last.goal ? 2400 : 2200,
+        last.goal ? 2400 : last.power <= 0 ? 2090 : 2290,
       );
     return () => {
+      stop();
       clearTimeout(x);
       clearTimeout(y);
     };
@@ -124,7 +191,9 @@ function App() {
   function start(kind: "cpu" | "local") {
     setMode(kind);
     clear();
-    set(kickoff(...ids, order));
+    const game = kickoff(...ids, order);
+    if (kind === "cpu") game.soloBonus = bonuses(c, ids[0], order[0]);
+    set(game);
     go("play");
     fx("lock");
   }
@@ -138,10 +207,21 @@ function App() {
     link.current = connect(
       host,
       code,
-      { id: ids[0], order: order[0] },
+      {
+        id: ids[0],
+        order: order[0],
+        name: c.name,
+        registered: !!hub.account.user,
+      },
       {
         room: roomCode,
-        start: (x, y) => {
+        start: (x, y, matchId) => {
+          const other = host ? y : x;
+          rival.current = {
+            name: other.name ?? "Gast",
+            matchId,
+            registered: !!other.registered,
+          };
           game = kickoff(x.id, y.id, [x.order, y.order]);
           set(game);
           clear();
@@ -155,6 +235,10 @@ function App() {
           go("replay");
         },
         error: (why) => {
+          if (game?.log.length === 6) {
+            go("end");
+            return;
+          }
           msg(why);
           go("error");
         },
@@ -270,6 +354,12 @@ function App() {
   const result = (e: Match["log"][number]) =>
     e.goal ? "Tor!" : e.power === 1 ? "Parade · Chance" : "Block";
   const hasGame = ["play", "replay", "pass", "end", "waiting"].includes(phase);
+  if (hub.loading && phase === "home")
+    return (
+      <main>
+        <p>Club wird geladen …</p>
+      </main>
+    );
   return (
     <main
       onPointerDown={() => {
@@ -343,12 +433,36 @@ function App() {
           Verstanden
         </button>
       </dialog>
+      {phase === "pack" && (
+        <Pack
+          cards={c.pending}
+          sound={sound}
+          haptic={haptic}
+          onDone={() => {
+            commit({ ...c, pending: [] });
+            go("collection");
+          }}
+        />
+      )}
+      {phase === "profile" && <Profile hub={hub} />}
+      {phase === "collection" && (
+        <Collection c={c} open={openPack} assign={assign} />
+      )}
       {phase === "home" && (
         <>
+          <div className="hubbar">
+            <button onClick={() => go("profile")}>
+              <strong>LV {level(c.xp)}</strong>
+              <span>{c.name}</span>
+              <progress max="150" value={c.xp % 150} />
+              <small>{c.xp % 150} / 150 XP</small>
+            </button>
+            <button onClick={() => go("collection")}>
+              Sammlung <small>{c.counts.filter(Boolean).length} / 36</small>
+            </button>
+          </div>
           <div className="intro">
-            <span className="tag">
-              Saison 01 &nbsp; / &nbsp; Flutlichtduell
-            </span>
+            <span className="tag">Saison 01 &nbsp; / &nbsp; Flutlicht</span>
             <h1>{club.name}</h1>
             <span>
               {club.shape} &nbsp;·&nbsp; {club.style}
@@ -366,6 +480,27 @@ function App() {
               </button>
             ))}
           </nav>
+          <button
+            className="packrow"
+            onClick={() =>
+              c.packs || c.pending.length ? openPack() : go("collection")
+            }
+          >
+            <span className="tinyPack">F9</span>
+            <span>
+              {c.pending.length
+                ? "Pack fortsetzen"
+                : c.packs
+                  ? "Pack öffnen"
+                  : "Sammlung ansehen"}
+              <small>
+                {c.packs || c.pending.length
+                  ? "3 Karten · mindestens 1× Elite"
+                  : "Ein neues Pack pro Partie"}
+              </small>
+            </span>
+            <b>{c.packs + (c.pending.length ? 1 : 0)} ↗</b>
+          </button>
           <button className="strip" onClick={() => lineup(0)}>
             <span>Meine Startelf</span>
             <span>11 + 1 &nbsp; ↗</span>
@@ -383,6 +518,11 @@ function App() {
           </div>
           {selector(1)}
         </>
+      )}
+      {phase === "home" && (
+        <button className="exit" onClick={() => go("profile")}>
+          Profil · Freunde · Rangliste
+        </button>
       )}
       {phase === "lineup" && (
         <Lineup
@@ -527,7 +667,8 @@ function App() {
                     <Portrait id={m.teams[s]} index={j} />
                   </div>
                   <small>
-                    {p.skill} · {p.name}
+                    {p.skill + (m.soloBonus?.[slot] ?? 0)} · {p.name}
+                    {m.soloBonus?.[slot] ? " ★" : ""}
                   </small>
                   <b>{name}</b>
                   <span>+ {good}</span>
@@ -610,6 +751,15 @@ function App() {
               : teams[m.teams[m.score[0] > m.score[1] ? 0 : 1]].name +
                 " gewinnt"}
           </h2>
+          <div className="xpbonus">{prize}</div>
+          {online && (
+            <p>
+              Gegen {rival.current.name} ·{" "}
+              {hub.account.user && rival.current.registered
+                ? hub.note || "Wertung wird geprüft"
+                : "Freundschaftsspiel"}
+            </p>
+          )}
           {m.log.map((e, i) => (
             <div className="log" key={i}>
               <small>
@@ -633,7 +783,19 @@ function App() {
           </button>
         </>
       )}
-      {phase !== "home" && phase !== "lineup" && (
+      {phase === "end" && (
+        <button
+          className="soft prizeOpen"
+          onClick={() => {
+            link.current?.close();
+            link.current = null;
+            openPack();
+          }}
+        >
+          Belohnung öffnen
+        </button>
+      )}
+      {phase !== "home" && phase !== "lineup" && phase !== "pack" && (
         <button
           className="exit"
           onClick={() => {

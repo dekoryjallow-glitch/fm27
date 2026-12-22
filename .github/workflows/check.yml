@@ -1,7 +1,7 @@
 name: Alpha checks
 on:
   push:
-    branches: [v0.2-foundation]
+    branches: [v0.2-foundation, "sprint-*"]
   pull_request:
 permissions:
   contents: read

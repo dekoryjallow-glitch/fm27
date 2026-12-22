@@ -14,3 +14,11 @@ svg.f9-field {
 .f9-field .f9-flood {
   filter: drop-shadow(0 0 5px #7edfff);
 }
+svg.f9-field.f9-live {
+  aspect-ratio: 12 / 7;
+  max-height: none;
+  background: #041628;
+  box-shadow:
+    0 12px 32px #0006,
+    0 0 0 1px #bde8ff24;
+}

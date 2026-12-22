@@ -9,7 +9,15 @@
     "jsx": "react-jsx",
     "skipLibCheck": true,
     "erasableSyntaxOnly": true,
-    "types": ["node", "vite/client"]
+    "types": [
+      "node",
+      "vite/client"
+    ]
   },
-  "include": ["apps/web/src", "packages", "tests"]
+  "include": [
+    "apps/web/src",
+    "packages",
+    "tests",
+    "server"
+  ]
 }

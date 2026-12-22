@@ -33,4 +33,5 @@ export type Match = {
   chances: [number, number];
   energy: [number, number];
   log: Event[];
+  soloBonus?:number[];
 };

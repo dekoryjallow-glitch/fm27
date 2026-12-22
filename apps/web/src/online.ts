@@ -1,10 +1,10 @@
 import { validOrder } from "../../../packages/game-engine/index.ts";
 import type { Id, Move } from "../../../packages/game-types/index.ts";
 
-type Team = { id: Id; order: number[] };
+type Team = { id: Id; order: number[]; name?: string; registered?: boolean };
 type Hooks = {
   room: (code: string) => void;
-  start: (home: Team, away: Team) => void;
+  start: (home: Team, away: Team, matchId: string) => void;
   turn: (home: Move, away: Move) => void;
   error: (msg: string) => void;
 };
@@ -52,7 +52,15 @@ function team(value: unknown): Team {
   const { id, order } = value;
   check(id === 0 || id === 1 || id === 2);
   check(validOrder(order));
-  return { id, order: [...order] };
+  const meta: Pick<Team, "name" | "registered"> = {};
+  if (
+    typeof value.name === "string" &&
+    /^[A-Za-z0-9_]{3,20}$/.test(value.name)
+  ) {
+    meta.name = value.name;
+    meta.registered = value.registered === true;
+  }
+  return { id, order: [...order], ...meta };
 }
 function move(value: unknown): Move {
   object(value);
@@ -74,7 +82,8 @@ export function connect(
   const room = host
     ? hex(crypto.getRandomValues(new Uint8Array(3))).toUpperCase()
     : code.trim().toUpperCase();
-  const address = "f9-s2-" + room;
+  let series: string = crypto.randomUUID();
+  const address = "f9-s3-" + room;
   let peer: Peer | undefined,
     link: Channel | undefined,
     closed = false;
@@ -148,7 +157,11 @@ export function connect(
     check(opponent);
     ready = remoteReady = false;
     round = 0;
-    hooks.start(team(host ? local : opponent), team(host ? opponent : local));
+    hooks.start(
+      team(host ? local : opponent),
+      team(host ? opponent : local),
+      series + "_" + game,
+    );
   }
   function restart() {
     if (ready && remoteReady) {
@@ -161,6 +174,13 @@ export function connect(
     check(data.game === game && data.round === round);
     if (data.kind === "hello") {
       check(!opponent);
+      if (!host) {
+        check(
+          typeof data.series === "string" &&
+            /^[a-f0-9-]{36}$/.test(data.series),
+        );
+        series = data.series;
+      }
       opponent = team(data.team);
       clearTimeout(deadline);
       start();
@@ -211,7 +231,7 @@ export function connect(
       "Der Verbindungsaufbau dauert zu lange. Probiert ein anderes Netz.",
     );
     channel.on("open", () =>
-      enqueue(() => send({ kind: "hello", team: team(local) })),
+      enqueue(() => send({ kind: "hello", series, team: team(local) })),
     );
     channel.on("data", (data) => enqueue(() => receive(data)));
     channel.on("close", () => fail());

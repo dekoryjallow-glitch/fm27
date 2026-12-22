@@ -1,0 +1,273 @@
+.hubbar,
+.packrow,
+.f9stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hubbar {
+  margin: 0 0 16px;
+}
+.hubbar button {
+  font-size: 13px;
+  text-align: right;
+}
+.hubbar button:first-child {
+  text-align: left;
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  column-gap: 9px;
+  align-items: center;
+  min-width: 0;
+}
+.hubbar strong {
+  grid-row: 1/4;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 1px solid #c5ff4288;
+  color: var(--acid);
+  border-radius: 50%;
+  background: #c5ff4211;
+  font: italic 900 14px Arial;
+}
+.hubbar span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hubbar progress {
+  width: min(28vw, 130px);
+  height: 5px;
+  accent-color: var(--acid);
+}
+.hubbar small,
+.packrow small {
+  display: block;
+  color: #aab8ca;
+  font: 700 10px monospace;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-top: 3px;
+}
+main:has(.hubbar) .hero9 {
+  height: clamp(180px, 26svh, 260px);
+}
+.hubbar + .intro .tag {
+  display: none;
+}
+.hubbar + .intro h1 {
+  font-size: clamp(32px, 9vw, 45px);
+  margin: 0 0 3px;
+}
+.packrow {
+  width: 100%;
+  margin-top: 12px;
+  position: relative;
+  overflow: hidden;
+  padding: 7px 16px;
+  border-radius: 12px;
+  border: 1px solid #a088d298;
+  background:
+    repeating-linear-gradient(116deg, transparent 0 9px, #ffffff05 10px 11px),
+    linear-gradient(115deg, #4a3f77, #211e36 55%, #443858);
+  text-align: left;
+  color: #fff;
+}
+.packrow span:nth-child(2) {
+  flex: 1;
+}
+.packrow small {
+  color: #e6d6ff;
+  font-size: 9px;
+}
+.tinyPack {
+  font: italic 1000 17px Arial;
+  letter-spacing: -1px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(115deg, #8170c3, #f1d7fe, #a38edc, #dff8ff);
+  border-block: 3px double #342962;
+  transform: rotate(-9deg);
+  color: #171023;
+  width: 32px;
+  height: 43px;
+  box-shadow: 0 4px 12px #080718;
+}
+.packrow b {
+  font: italic 900 20px Arial;
+}
+.hub .tabs {
+  margin: 15px 0;
+}
+.hub .tabs button {
+  font-size: 12px;
+}
+.hub .log strong,
+.hub .log {
+  overflow-wrap: anywhere;
+}
+.hub h2 {
+  overflow-wrap: anywhere;
+}
+.hub details {
+  margin: 16px 0;
+}
+.hub summary {
+  padding: 14px;
+  background: #1a2938;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.hub details input {
+  width: 100%;
+  padding: 12px;
+  border-radius: 10px;
+  margin-bottom: 8px;
+  border: 1px solid #ffffff36;
+  background: #121924;
+}
+.f9stats > div {
+  flex: 1;
+  background: #ffffff09;
+  border: 1px solid #ffffff16;
+  border-radius: 10px;
+  text-align: center;
+  padding: 12px 0;
+  font-size: 12px;
+}
+.f9stats strong {
+  display: block;
+  font: italic 900 26px Arial;
+  color: var(--acid);
+}
+.album {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.foilTier0 {
+  --tone: #cedfed;
+}
+.foilTier1 {
+  --tone: #53e7ff;
+}
+.foilTier2 {
+  --tone: #ce91ff;
+}
+.foilTier3 {
+  --tone: #ffda75;
+}
+.album > *,
+.albumHero {
+  border: 1px solid var(--tone, #ffffff18);
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  aspect-ratio: 0.76;
+  background: #101721;
+  text-align: center;
+}
+.albumHero {
+  width: min(74%, 260px);
+  margin: 20px auto;
+}
+.album button:after,
+.albumHero:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(transparent 46%, #101521 89%),
+    linear-gradient(
+      120deg,
+      #ffffff22,
+      transparent 45%,
+      #ffffff22 75%,
+      transparent
+    );
+  box-shadow: inset 0 -12px 26px -15px var(--tone);
+}
+.album button > span,
+.albumHero > span {
+  transform: scaleX(1.31);
+}
+.album strong,
+.albumHero strong {
+  position: absolute;
+  top: 7%;
+  left: 7%;
+  color: var(--tone);
+  font: italic 900 20px Arial;
+  text-shadow: 0 2px 6px black;
+  z-index: 1;
+}
+.album b,
+.albumHero h2,
+.album button small,
+.albumHero > small {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 15%;
+  z-index: 1;
+  margin: 0;
+  font: italic 900 15px Arial;
+  text-transform: uppercase;
+}
+.album button small,
+.albumHero > small {
+  bottom: 6%;
+  color: var(--tone);
+  font: 700 9px monospace;
+}
+.albumHero strong,
+.albumHero h2 {
+  font-size: 36px;
+}
+.albumHero > small {
+  font-size: 14px;
+}
+.unseen {
+  display: grid;
+  place-content: center;
+  color: #455065;
+  font: italic 900 25px Arial;
+  background: repeating-linear-gradient(125deg, #101825 0 6px, #151e2c 6px 7px);
+}
+.unseen small {
+  font: 11px monospace;
+}
+.xpbonus {
+  color: var(--acid);
+  text-align: center;
+  background: #c5ff4212;
+  padding: 12px;
+  border-radius: 12px;
+  font-weight: 800;
+  margin: 10px 0;
+}
+.prizeOpen {
+  width: 100%;
+  margin-top: 10px;
+}
+@media (max-height: 760px) {
+  .hubbar {
+    margin-bottom: 8px;
+  }
+  .hubbar + .intro h1 {
+    font-size: 28px;
+  }
+  .packrow {
+    margin-top: 7px;
+  }
+  .tinyPack {
+    height: 37px;
+  }
+  .hero9 .surname {
+    font-size: 16px;
+  }
+  .hero9 .rate {
+    font-size: 17px;
+  }
+}

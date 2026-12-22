@@ -61,7 +61,10 @@ export function resolveTurn(m: Match, home: Move, away: Move): Match {
     second = cards[1][def.card];
   const passer = teams[m.teams[a]].players[m.orders[a][first[4]]],
     stopper = teams[m.teams[d]].players[m.orders[d][second[4]]];
-  const diff = passer.skill - stopper.skill;
+  const plus = m.soloBonus?.[a === 0 ? first[4] : second[4]] ?? 0;
+  const attackValue = passer.skill + (a === 0 ? plus : 0);
+  const defenseValue = stopper.skill + (d === 0 ? plus : 0);
+  const diff = attackValue - defenseValue;
   const base = matrix[off.card][def.card];
   // Only a neutral tactical pairing can be decided by a large rating gap.
   const edge = base === 1 && Math.abs(diff) >= 6 ? Math.sign(diff) : 0;
@@ -84,12 +87,15 @@ export function resolveTurn(m: Match, home: Move, away: Move): Match {
       : base === 0
         ? second[0] + " stoppt " + first[0]
         : "Taktisch ausgeglichen",
+    plus
+      ? "Signatur +" + plus + " für " + (a === 0 ? passer.name : stopper.name)
+      : "",
     edge
       ? (edge > 0 ? passer.name : stopper.name) +
         " gewinnt das Duell (" +
-        passer.skill +
+        attackValue +
         " zu " +
-        stopper.skill +
+        defenseValue +
         ")"
       : "",
     off.boost === def.boost
