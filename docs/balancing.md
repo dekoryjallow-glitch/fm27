@@ -38,3 +38,27 @@ Jeweils mit `npm run simulate:strategies` gegen diese Tabelle messen. Ziel: Prof
 - Offene Chance am Ende als Entscheidung bei Gleichstand (oder Elfmeterduell als letzte verdeckte Wahl).
 - Druck mit klarerem Zielkonflikt, etwa Druck in der Abwehr nur gegen eine offene Chance.
 - Zermürbung: Jede vergebene Chance senkt die Abwehr für den nächsten Angriff.
+
+## Regelvarianten (exakt, `node packages/simulations/variants-run.ts`)
+
+Spielstärke = Profi-Siege minus Profi-Niederlagen gegen Zufall. Wert der Druckpunkte = Vorsprung bei optimalem Spiel, wenn nur eine Seite Druck hat.
+
+| Variante | Remis Zufall | Tore | Profi gegen Zufall S / R / N | Spielstärke | Remis Profi–Profi | Wert Druck |
+|---|---:|---:|---:|---:|---:|---:|
+| Heute: 3 Angriffe, 3 Druck | 45,5 % | 2,51 | 37 / 47 / 16 % | +21 | 52,9 % | +0,90 |
+| 3 Angriffe, 1 Druck | 41,5 % | 2,51 | 44 / 41 / 16 % | +28 | 48,7 % | +0,54 |
+| 4 Angriffe, 3 Druck | 39,1 % | 3,50 | 39 / 38 / 23 % | +17 | 39,0 % | +0,82 |
+| 4 Angriffe, 2 Druck | 37,6 % | 3,49 | 41 / 36 / 23 % | +19 | 36,3 % | +0,67 |
+| 3 Angriffe, 3 Druck, xG-Entscheid | 25,7 % | 2,51 | 50 / 25 / 25 % | +25 | 32,2 % | +0,92 |
+| 3 Angriffe, 2 Druck, xG-Entscheid | 25,1 % | 2,51 | 53 / 23 / 24 % | +29 | 29,8 % | +0,81 |
+| **3 Angriffe, 1 Druck, xG-Entscheid** | **23,9 %** | **2,51** | **54 / 23 / 24 %** | **+30** | **26,5 %** | **+0,57** |
+| 4 Angriffe, 3 Druck, xG-Entscheid | 20,7 % | 3,50 | 49 / 20 / 31 % | +18 | 21,9 % | +0,86 |
+
+xG-Entscheid: Steht es nach dem letzten Zug unentschieden, gewinnt die Seite mit mehr Chancen (Züge mit Wert 1 oder höher). Sonst bleibt es remis.
+
+Befunde:
+
+- Der xG-Entscheid halbiert die Remis, ohne die Torzahl zu ändern.
+- Ein vierter Angriff bringt mehr Tore, aber weniger Spielstärke: Der letzte Zug ist für beide erzwungen, dort gibt es nichts mehr zu entscheiden.
+- Weniger Druckpunkte machen jeden einzelnen wertvoller und belohnen Können stärker.
+- Bestes Gesamtbild: 3 Angriffe, 1 Druckpunkt, xG-Entscheid. Noch offen: Entscheidung durch die Projektleitung und ein Test mit Menschen.

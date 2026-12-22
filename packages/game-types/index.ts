@@ -25,6 +25,15 @@ export type Event = {
   goal: boolean;
   reason: string;
 };
+/** Optional rule variants for balancing experiments. Missing = rulebook 0.2.0-a2. */
+export type Rules = {
+  /** Attacks per side. The match lasts twice as many turns. */
+  attacks: 3 | 4;
+  /** Pressure points per side for the whole match. */
+  energy: number;
+  /** "xg": a level score goes to the side with more chances (power >= 1). */
+  tiebreak: "none" | "xg";
+};
 export type Match = {
   version: "0.2.0-a2";
   teams: [Id, Id];
@@ -33,5 +42,6 @@ export type Match = {
   chances: [number, number];
   energy: [number, number];
   log: Event[];
-  soloBonus?:number[];
+  soloBonus?: number[];
+  rules?: Rules;
 };
