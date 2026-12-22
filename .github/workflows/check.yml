@@ -1,0 +1,29 @@
+name: Alpha checks
+on:
+  push:
+    branches: [v0.2-foundation]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run check
+      - name: Validate agent profiles
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, tomllib
+          roles=json.loads(pathlib.Path("scripts/roles.json").read_text())
+          for name, (description, instructions) in roles.items():
+              agent=tomllib.loads(pathlib.Path(f".codex/agents/{name}.toml").read_text())
+              assert agent["name"]==name and agent["description"]==description and instructions in agent["developer_instructions"]
+          PY
