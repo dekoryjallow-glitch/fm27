@@ -1,0 +1,35 @@
+export type Side = 0 | 1;
+export type Id = 0 | 1 | 2;
+export type Slot = 0 | 1 | 2 | 3;
+export type Move = { card: Slot; boost: boolean };
+export type Player = {
+  name: string;
+  number: number;
+  role: string;
+  skill: number;
+};
+export type Club = {
+  name: string;
+  short: string;
+  style: string;
+  shape: string;
+  players: Player[];
+};
+export type Event = {
+  attack: Side;
+  off: Move;
+  def: Move;
+  base: number;
+  edge: number;
+  power: number;
+  goal: boolean;
+  reason: string;
+};
+export type Match = {
+  version: "0.2.0-a1";
+  teams: [Id, Id];
+  score: [number, number];
+  chances: [number, number];
+  energy: [number, number];
+  log: Event[];
+};

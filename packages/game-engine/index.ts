@@ -1,0 +1,100 @@
+import { teams, cards, matrix } from "../game-data/index.ts";
+import type { Match, Id, Side, Move, Slot } from "../game-types/index.ts";
+export function kickoff(home: Id, away: Id): Match {
+  if (![home, away].every((i) => Number.isInteger(i) && teams[i]))
+    throw Error("Ungültiges Team");
+  return {
+    version: "0.2.0-a1",
+    teams: [home, away],
+    score: [0, 0],
+    chances: [0, 0],
+    energy: [3, 3],
+    log: [],
+  };
+}
+export const attacking = (m: Match) => (m.log.length % 2) as Side;
+export function available(m: Match, s: Side) {
+  if (m.log.length >= 6) return [];
+  const used = m.log.map((e) => (e.attack === s ? e.off.card : e.def.card));
+  const sameRole = used.filter((_, i) => i % 2 === m.log.length % 2);
+  return ([0, 1, 2, 3] as Slot[]).filter((i) => !sameRole.includes(i));
+}
+export function resolveTurn(m: Match, home: Move, away: Move): Match {
+  const moves = [home, away];
+  for (const s of [0, 1] as const) {
+    const a = moves[s];
+    if (
+      !a ||
+      !available(m, s).includes(a.card) ||
+      typeof a.boost !== "boolean" ||
+      (a.boost && !m.energy[s])
+    )
+      throw Error("Zug nicht erlaubt");
+  }
+  const a = attacking(m),
+    d = a === 0 ? 1 : 0,
+    off = { ...moves[a] },
+    def = { ...moves[d] };
+  const first = cards[0][off.card],
+    second = cards[1][def.card];
+  const passer = teams[m.teams[a]].players[first[4]],
+    stopper = teams[m.teams[d]].players[second[4]];
+  const diff = passer.skill - stopper.skill;
+  const base = matrix[off.card][def.card];
+  // Only a neutral tactical pairing can be decided by a large rating gap.
+  const edge = base === 1 && Math.abs(diff) >= 6 ? Math.sign(diff) : 0;
+  const power = base + edge + Number(off.boost) - Number(def.boost);
+  const next: Match = {
+    ...m,
+    score: [...m.score],
+    energy: [...m.energy],
+    chances: [...m.chances],
+    log: [...m.log],
+  };
+  next.energy[a] -= Number(off.boost);
+  next.energy[d] -= Number(def.boost);
+  const goal = power >= 2 || (power === 1 && next.chances[a] === 1);
+  if (power === 1) next.chances[a] = 1 - next.chances[a];
+  if (goal) next.score[a]++;
+  const details = [
+    base === 2
+      ? first[0] + " schlägt " + second[0]
+      : base === 0
+        ? second[0] + " stoppt " + first[0]
+        : "Taktisch ausgeglichen",
+    edge
+      ? (edge > 0 ? passer.name : stopper.name) +
+        " gewinnt das Duell (" +
+        passer.skill +
+        " zu " +
+        stopper.skill +
+        ")"
+      : "",
+    off.boost === def.boost
+      ? ""
+      : off.boost
+        ? "Zusatzdruck im Angriff"
+        : "Zusatzdruck in der Abwehr",
+    power === 1 && goal ? "Zweite Chance verwandelt" : "",
+  ];
+  next.log.push({
+    attack: a,
+    off,
+    def,
+    base,
+    edge,
+    power,
+    goal,
+    reason: details.filter(Boolean).join(". ") + ".",
+  });
+  return next;
+}
+// RNG is provided only for bot decisions. The rules have no clock or RNG.
+export function bot(m: Match, s: Side, random: () => number): Move {
+  const options = available(m, s);
+  if (!options.length) throw Error("Abpfiff");
+  return {
+    card: options[Math.floor(random() * options.length)],
+    boost: random() < m.energy[s] / (6 - m.log.length),
+  };
+}

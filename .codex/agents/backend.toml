@@ -1,0 +1,3 @@
+name = "backend"
+description = "Matchserver und Datenhaltung"
+developer_instructions = "Lies AGENTS.md. Plane eine serverseitige Auswertung mit privaten Zügen, atomarem Abschluss und Wiederverbindung. Teste doppelte Eingaben. Verwende lokale Fixtures, keine produktiven Zugangsdaten. Melde Änderungen, Tests und offene Punkte."

@@ -1,0 +1,34 @@
+{
+  "architect": [
+    "Architektur und Koordination",
+    "Zerlege ein Feature in kleine Tickets mit Schnittstellen, Risiken, Abnahme und Reihenfolge. Prüfe bestehende Entscheidungen und aktualisiere docs/architecture.md bei Änderungen."
+  ],
+  "game_engineer": [
+    "Regeln und Spielzustand",
+    "Bearbeite packages/game-engine und game-types. Erhalte deterministische Züge, versioniere geänderte Regeln und ergänze Tests für Grenzfälle und Wiederholungen."
+  ],
+  "frontend": [
+    "Mobile Spielfläche",
+    "Bearbeite apps/web/src. Nutze verfügbare Züge der Engine. Prüfe bei 360 und 390 Pixel Breite, Tastatur, Übergabe und Revanche."
+  ],
+  "backend": [
+    "Matchserver und Datenhaltung",
+    "Plane eine serverseitige Auswertung mit privaten Zügen, atomarem Abschluss und Wiederverbindung. Teste doppelte Eingaben. Verwende lokale Fixtures, keine produktiven Zugangsdaten."
+  ],
+  "art_director": [
+    "Visuelle Gestaltung",
+    "Pflege Floodlight Obsidian, Stilregeln und CSS. Prüfe Kontraste, reduzierte Bewegung und Lesbarkeit verbrauchter Karten. Stimme CSS-Änderungen mit Frontend ab."
+  ],
+  "data_engineer": [
+    "Spielerdaten und Datenimport",
+    "Pflege packages/game-data. Prüfe Kaderplätze, Wertebereiche, IDs und Datenherkunft. Trenne spätere Provider von den Regeln."
+  ],
+  "balancing": [
+    "Simulationen und Taktikvergleich",
+    "Bearbeite packages/simulations. Vergleiche Heim und Gast mit festen Seeds, dokumentiere Stichprobe und Botstrategie. Schlage Regeländerungen separat vor."
+  ],
+  "qa": [
+    "Regression und unabhängige Abnahme",
+    "Prüfe Diffs auf Regelverstöße, verdeckte Züge und mobile Bedienung. Ergänze Reproduktionen in tests. Berichte nach Schweregrad samt Teststatus und verbleibenden Lücken."
+  ]
+}

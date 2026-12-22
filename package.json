@@ -1,0 +1,30 @@
+{
+  "name": "falsche-9",
+  "version": "0.2.0-alpha.1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite apps/web",
+    "build": "vite build apps/web --base=./",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
+    "simulate": "node packages/simulations/run.ts",
+    "check": "npm run typecheck && npm test && npm run build && npm run simulate",
+    "agent": "node scripts/agent.mjs"
+  },
+  "dependencies": {
+    "react": "19.2.6",
+    "react-dom": "19.2.6"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "@types/node": "24.19.2",
+    "typescript": "5.9.3",
+    "vite": "8.3.6",
+    "prettier": "3.9.9"
+  }
+}

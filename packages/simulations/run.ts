@@ -1,0 +1,30 @@
+import { kickoff, resolveTurn, bot } from "../game-engine/index.ts";
+import type { Id } from "../game-types/index.ts";
+let seed = 27;
+const random = () =>
+  (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+const ids: Id[] = [0, 1, 2];
+let total = 0,
+  home = 0,
+  goals = 0,
+  draws = 0;
+for (const i of ids)
+  for (const j of ids) {
+    let wins = 0,
+      losses = 0;
+    for (let n = 0; n < 2000; n++) {
+      let m = kickoff(i, j);
+      while (m.log.length < 6)
+        m = resolveTurn(m, bot(m, 0, random), bot(m, 1, random));
+      const [a, b] = m.score;
+      if (a > b) {
+        wins++;
+        home++;
+      } else if (b > a) losses++;
+      else draws++;
+      goals += a + b;
+      total++;
+    }
+    console.log(i + " vs " + j, { wins, losses });
+  }
+console.log({ total, home, draws, goalsPerGame: goals / total });

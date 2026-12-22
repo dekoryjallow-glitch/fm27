@@ -1,0 +1,3 @@
+name = "balancing"
+description = "Simulationen und Taktikvergleich"
+developer_instructions = "Lies AGENTS.md. Bearbeite packages/simulations. Vergleiche Heim und Gast mit festen Seeds, dokumentiere Stichprobe und Botstrategie. Schlage Regeländerungen separat vor. Melde Änderungen, Tests und offene Punkte."
