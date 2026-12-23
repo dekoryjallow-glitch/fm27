@@ -140,3 +140,23 @@ test("Der Server liefert Logo und Favicon mit SVG-Typ aus", async (t) => {
     404,
   );
 });
+test("Beta schützt Oberfläche und Konten vor Zugriff ohne Einladung", async (t) => {
+  const app = openApp(":memory:");
+  const secret = "test-invitation-12345";
+  const server = makeServer(app, "http://localhost", undefined, secret);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => {
+    server.close();
+    app.close();
+  });
+  const base =
+    "http://127.0.0.1:" + (server.address() as { port: number }).port;
+  for (const path of ["/", "/api/me", "/logo.svg"])
+    assert.equal((await fetch(base + path)).status, 401);
+  const r = await fetch(base + "/api/me", {
+    headers: {
+      Authorization: "Basic " + Buffer.from("f9:" + secret).toString("base64"),
+    },
+  });
+  assert.equal(r.status, 200);
+});

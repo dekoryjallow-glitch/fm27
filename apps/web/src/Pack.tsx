@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { teams } from "../../../packages/game-data/index.ts";
 import { Portrait } from "./Portrait";
-import { rarity } from "./club";
+import { rarity, tier } from "./club";
 import "./pack.css";
 
 const tones = {
@@ -116,11 +116,13 @@ function soundtrack(ctx: AudioContext, tear: boolean, rare: boolean) {
 
 export default function Pack({
   cards,
+  counts,
   sound,
   haptic,
   onDone,
 }: {
   cards: number[];
+  counts: number[];
   sound: boolean;
   haptic: boolean;
   onDone: () => void;
@@ -265,7 +267,10 @@ export default function Pack({
       </div>
       <div className="px9-note" aria-live="polite">
         {complete
-          ? "In deiner Sammlung gespeichert"
+          ? cards.filter((v) => counts[v] === 1).length +
+            " neu · " +
+            cards.filter((v) => counts[v] > 1).length +
+            " doppelt · Im Album gespeichert"
           : sealed
             ? "Zum Öffnen über die Folie wischen oder tippen"
             : busy
@@ -274,7 +279,13 @@ export default function Pack({
                 " · " +
                 teams[Math.floor(n / 12)].name +
                 " · " +
-                rarity(n)}
+                rarity(n) +
+                " · " +
+                (counts[n] === 1
+                  ? "Neu!"
+                  : tier(counts[n]) > tier(counts[n] - 1)
+                    ? "Jetzt Stufe " + tier(counts[n])
+                    : counts[n] + "× im Album")}
       </div>
       <button
         className="primary"

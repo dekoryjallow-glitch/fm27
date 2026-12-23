@@ -1,6 +1,8 @@
-# Falsche 9 · Sprint 3
+# Falsche 9 · Sprint 4
 
-Gegen die CPU, zu zweit an einem Gerät oder über einen privaten Online-Raum. Online über HTTPS öffnen, Startelf vorab anpassen und den Raumcode teilen. Ton per Lautsprechertaste, Vibration unter Regeln. Bei Netzwerkabbruch neue Partie starten. Hauptdatei der Alpha ist apps/web/index.html. Die index.html im Stamm bleibt der Online-Prototyp V0.1.
+[Private Beta bereitstellen und testen](docs/closed-beta.md)
+
+Gegen die CPU, zu zweit an einem Gerät oder über einen privaten Online-Raum. Online über HTTPS öffnen, Startelf vorab anpassen und den Raumcode teilen. Ton per Lautsprechertaste, Vibration unter Regeln. Bei kurzer Unterbrechung Tab offen lassen und bis zu 90 Sekunden warten. Hauptdatei der Beta ist apps/web/index.html. Die index.html im Stamm bleibt der Online-Prototyp V0.1.
 
 ## Lokal mit Node 24.13 oder neuer
 
@@ -26,4 +28,4 @@ npm run agent listet die Rollen. npm run agent -- balancing "Vergleiche die Team
 
 Zwei kostenlose Startpacks, dazu ein Pack nach jeder abgeschlossenen Partie und eines bei jedem Levelaufstieg. Wischen oder antippen, um ein Pack aufzureißen. Gezogene Karten landen vor Beginn der Animation im Album, sodass ein Reload das Ergebnis erhält. Die Sammlung zeigt den passenden Signaturplatz an. Club und Aufstellung bleiben im Browser gespeichert.
 
-Statische Vorschau mit Geräteprofil, persönlichen Rivalen und privaten PeerJS-Räumen. [Kontoserver](server/README.md) für geräteübergreifende Clubs, Freundesliste und gemeinsame Rangliste nach npm run build mit npm start betreiben. Der Spielstand einer laufenden Partie wird bei einem Verbindungsabbruch nicht wiederhergestellt.
+Statische Vorschau mit Geräteprofil, persönlichen Rivalen und privaten PeerJS-Räumen. [Kontoserver](server/README.md) für geräteübergreifende Clubs, Freundesliste und gemeinsame Rangliste nach npm run build mit npm start betreiben. Neuladen beendet die Partie.

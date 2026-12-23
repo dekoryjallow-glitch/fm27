@@ -1,3 +1,4 @@
+import { attachRelay } from "./relay.ts";
 import { createServer } from "node:http";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -367,8 +368,30 @@ export function makeServer(
   app: ReturnType<typeof openApp>,
   origin: string,
   root = new URL("../apps/web/dist/", import.meta.url),
+  betaPassword?: string,
 ) {
-  return createServer(async (req, res) => {
+  if (betaPassword !== undefined && !/^[!-~]{16,128}$/.test(betaPassword))
+    throw Error("F9_BETA_PASSWORD benötigt 16 bis 128 sichtbare ASCII-Zeichen");
+  const expected = betaPassword
+    ? Buffer.from(
+        sha("Basic " + Buffer.from("f9:" + betaPassword).toString("base64")),
+      )
+    : null;
+  const server = createServer(async (req, res) => {
+    if (expected) {
+      res.setHeader("Cache-Control", "private, no-store");
+      res.setHeader("X-Robots-Tag", "noindex");
+      if (
+        !timingSafeEqual(
+          expected,
+          Buffer.from(sha(req.headers.authorization ?? "")),
+        )
+      ) {
+        res.writeHead(401, { "WWW-Authenticate": 'Basic realm="F9 Beta"' });
+        res.end("Zugang nur mit Einladung");
+        return;
+      }
+    }
     try {
       const path = new URL(req.url ?? "/", origin).pathname;
       res.setHeader("X-Content-Type-Options", "nosniff");
@@ -414,8 +437,9 @@ export function makeServer(
       const asset = await readFile(new URL(file, root));
       res.writeHead(200, {
         "Content-Type": type,
-        "Cache-Control":
-          file === "index.html"
+        "Cache-Control": expected
+          ? "private, no-store"
+          : file === "index.html"
             ? "no-cache"
             : file.startsWith("assets/")
               ? "public, max-age=31536000, immutable"
@@ -438,6 +462,12 @@ export function makeServer(
       res.end();
     }
   });
+  attachRelay(
+    server,
+    origin,
+    (auth) => !expected || timingSafeEqual(expected, Buffer.from(sha(auth))),
+  );
+  return server;
 }
 
 if (
@@ -451,7 +481,12 @@ if (
     process.env.F9_DB ?? join(homedir(), ".falsche9", "league.sqlite");
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const app = openApp(path, origin.startsWith("https:"));
-  const server = makeServer(app, origin);
+  const server = makeServer(
+    app,
+    origin,
+    undefined,
+    process.env.F9_BETA_PASSWORD,
+  );
   server.listen(port, process.env.HOST ?? "127.0.0.1", () =>
     console.log("Falsche 9 · " + origin),
   );
