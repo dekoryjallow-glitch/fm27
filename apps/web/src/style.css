@@ -555,3 +555,330 @@ dialog button {
 .f1 .surname {
   left: 20%;
 }
+/* Erklär-Feedback */
+.verdict .why {
+  color: #f5f8ff;
+  font-size: 16px;
+  font-weight: 600;
+}
+.stakes b {
+  display: inline-block;
+  min-width: 62px;
+  color: var(--acid);
+  font: 700 11px monospace;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.log small {
+  color: var(--muted);
+}
+/* Abschluss-Moment */
+.shot {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, calc(50vw - 224px))
+    max(16px, env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, #0b1724, #06090f);
+  animation: shotIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes shotIn {
+  from {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+.shot header {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 10px;
+  text-align: center;
+}
+.shot header b {
+  color: var(--acid);
+  font: 800 30px monospace;
+  text-transform: uppercase;
+}
+.shot header small {
+  color: var(--muted);
+}
+.shotZone {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 22px;
+  width: 100%;
+  padding: 24px 14px;
+  margin: 0 0 12px;
+  border: 2px dashed #ffffff30;
+  border-radius: 20px;
+  background: #0b141f;
+  color: #f5f8ff;
+  touch-action: none;
+  user-select: none;
+}
+.shot.live .shotZone {
+  border: 2px solid var(--acid);
+  box-shadow: inset 0 0 40px #c5ff4218;
+}
+.shotZone .call {
+  font-size: 28px;
+  font-weight: 800;
+}
+.shot.live .shotZone .call {
+  color: var(--acid);
+}
+.shotZone .how {
+  color: var(--muted);
+  font-size: 13px;
+}
+.goalbar {
+  position: relative;
+  height: 72px;
+  border: 3px solid #f5f8ff;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  background: repeating-linear-gradient(
+    90deg,
+    #ffffff10 0 8px,
+    transparent 8px 16px
+  );
+}
+.goalbar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.goalbar .ok {
+  background: #c5ff4230;
+}
+.goalbar .perfect {
+  background: var(--acid);
+}
+.goalbar b {
+  position: absolute;
+  top: 50%;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  border-radius: 50%;
+}
+.goalbar .aim {
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 2px #06090f;
+}
+.goalbar .ball {
+  background: #fff;
+  box-shadow: 0 0 0 2px #06090f;
+}
+.stakes {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  font-size: 14px;
+  text-align: center;
+}
+.stakes li {
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--edge);
+  background: #0b141f;
+}
+.stakes b {
+  display: block;
+  min-width: 0;
+  margin-bottom: 2px;
+}
+.stakes li.on {
+  border-color: var(--acid);
+}
+.verdict .build {
+  color: #ffd98a;
+  font-size: 14px;
+}
+
+/* Turn step 1: lane choice on a pitch seen from behind the attack. */
+.laneStep h2 {
+  margin: 4px 0 2px;
+  font-size: 24px;
+}
+.laneStep .lead {
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+.pitchLanes {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  height: min(46svh, 360px);
+  min-height: 250px;
+  padding-top: 22px;
+  border-radius: 16px;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 33.2%,
+      #ffffff22 33.2% 33.5%,
+      transparent 33.5% 66.5%,
+      #ffffff22 66.5% 66.8%,
+      transparent 66.8%
+    ),
+    repeating-linear-gradient(180deg, #0e3a3b 0 44px, #0b3031 44px 88px);
+  box-shadow:
+    inset 0 0 0 2px #ffffff30,
+    0 10px 30px #00000055;
+  overflow: hidden;
+}
+.pitchLanes .goal {
+  position: absolute;
+  top: 0;
+  left: 34%;
+  width: 32%;
+  height: 16px;
+  border: 2px solid #f5f8ffcc;
+  border-top: none;
+  border-radius: 0 0 4px 4px;
+}
+.lane {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 18px 6px 12px;
+  border: 0;
+  background: transparent;
+  color: #f5f8ff;
+  text-align: center;
+  transition: background 0.18s ease-out;
+}
+.lane b {
+  font-size: 18px;
+  text-transform: capitalize;
+}
+.lane small {
+  color: #cfe9e6;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.lane ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 5px;
+}
+.lane li {
+  padding: 5px 8px;
+  border-radius: 99px;
+  background: #06090fcc;
+  color: var(--acid);
+  font-size: 12px;
+  font-weight: 600;
+}
+.lane .go {
+  margin-top: auto;
+  padding: 7px 9px;
+  border: 1px solid #f5f8ff55;
+  border-radius: 99px;
+  background: #06090f99;
+  color: #f5f8ff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.lane:active .go,
+.lane:focus-visible .go {
+  border-color: var(--acid);
+  background: var(--acid);
+  color: #10170a;
+}
+.lane em {
+  color: #9fc0bd;
+  font-size: 12px;
+  font-style: normal;
+}
+.lane:active,
+.lane:focus-visible {
+  background: #c5ff4222;
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--acid);
+}
+@media (hover: hover) {
+  .lane:hover {
+    background: #c5ff4214;
+  }
+}
+.laneRule {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: #c6d2e0;
+}
+.laneRule li {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  gap: 8px;
+}
+.laneRule b {
+  font-size: 12px;
+}
+.laneRule .plus b {
+  color: var(--acid);
+}
+.laneRule .minus b {
+  color: #ffb198;
+}
+/* Turn step 2: chosen lane, card effects against what is left. */
+.zoneChip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 99px;
+  background: #0b141f;
+  color: #c6d2e0;
+  font-size: 13px;
+}
+.zoneChip b {
+  color: var(--acid);
+  text-transform: capitalize;
+}
+.zoneChip span {
+  margin-left: auto;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.hand button > span.gone {
+  color: var(--muted);
+  text-decoration: line-through;
+  opacity: 0.55;
+}
+.hand button > em.fit {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: #06090fcc;
+  color: var(--muted);
+  font-size: 11px;
+  font-style: normal;
+}
+.hand button > em.fit.on {
+  color: #10170a;
+  background: var(--acid);
+  font-weight: 700;
+}

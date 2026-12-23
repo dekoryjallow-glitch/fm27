@@ -1,7 +1,12 @@
 export type Side = 0 | 1;
 export type Id = 0 | 1 | 2;
 export type Slot = 0 | 1 | 2 | 3;
-export type Move = { card: Slot; boost: boolean };
+export type Skill = -1 | 0 | 1;
+/** Build-up lane: left, centre, right. */
+export type Zone = 0 | 1 | 2;
+// skill is only accepted when the match enables skill shots (CPU beta).
+// zone is required exactly when the match enables the build-up (CPU beta).
+export type Move = { card: Slot; boost: boolean; skill?: Skill; zone?: Zone };
 export type Player = {
   name: string;
   number: number;
@@ -22,6 +27,9 @@ export type Event = {
   base: number;
   edge: number;
   power: number;
+  skill?: number;
+  /** Build-up shift applied before the finishing moment. */
+  shift?: number;
   goal: boolean;
   reason: string;
 };
@@ -44,4 +52,8 @@ export type Match = {
   log: Event[];
   soloBonus?: number[];
   rules?: Rules;
+  /** CPU beta: a finishing moment may shift a pure chance by one. */
+  skillShots?: boolean;
+  /** CPU beta: build-up lanes can make a clear outcome tight. */
+  buildUp?: boolean;
 };

@@ -20,14 +20,12 @@ function squad(
     short,
     style,
     shape,
-    players: roster
-      .split(" ")
-      .map((name, i) => ({
-        name,
-        role: roles[i],
-        number: [1, 2, 4, 5, 3, 6, 8, 7, 10, 9, 11, 14][i],
-        skill: ratings[i],
-      })),
+    players: roster.split(" ").map((name, i) => ({
+      name,
+      role: roles[i],
+      number: [1, 2, 4, 5, 3, 6, 8, 7, 10, 9, 11, 14][i],
+      skill: ratings[i],
+    })),
   };
 }
 export const teams = [
@@ -118,3 +116,35 @@ export const matrix = [
   [0, 1, 1, 2],
   [1, 2, 1, 0],
 ] as const;
+// Why a pairing ends as it does, indexed like matrix[attack][defense].
+export const insights = [
+  [
+    "Der Manndecker folgt der Neun ins Mittelfeld, hinter ihm reißt die Kette auf.",
+    "Gedoppelt wird außen, die Mitte bleibt halb offen. Ein Abschluss, aber kein freier.",
+    "Die tiefe Kette lässt die Neun kommen und hält die Räume dahinter zu.",
+    "Das Pressing jagt den Ball, die Neun löst sich gerade noch zur halben Chance.",
+  ],
+  [
+    "Der Außen hat seinen Gegenspieler am Hals, die Flanke kommt bedrängt.",
+    "Zwei gegen einen auf der Außenbahn. Der Flügellauf endet an der Seitenlinie.",
+    "Die Kette steht eng im Zentrum, außen ist alles frei für die Flanke.",
+    "Das Pressing verschiebt zum Ball, der Seitenwechsel kommt knapp durch.",
+  ],
+  [
+    "Jeder Läufer hat einen Schatten. Der Steilpass findet keinen freien Mann.",
+    "Gedoppelt wird außen, durch die Mitte geht der Pass, aber spitz.",
+    "Hinter der tiefen Kette ist kaum Platz. Der Pass kommt an, der Winkel ist eng.",
+    "Das Pressing rückt hoch, dahinter liegt die ganze Hälfte offen.",
+  ],
+  [
+    "Die Manndecker laufen mit zurück. Der Konter wird langsamer, bleibt aber gefährlich.",
+    "Beim Doppeln sind zwei Mann gebunden, die freie Seite ist verwaist.",
+    "Die tiefe Abwehr ist schon sortiert, der Konter muss durch Beton.",
+    "Das Pressing erstickt den ersten Pass, der Konter kommt nie ins Laufen.",
+  ],
+] as const;
+
+/** Build-up lanes, left to right. */
+export const zones = ["links", "Mitte", "rechts"] as const;
+/** Favourite lanes per attack card: Falsche 9, Flügellauf, Steilpass, Blitzkonter. */
+export const lanes: readonly (readonly number[])[] = [[1], [0, 2], [1], [0, 2]];

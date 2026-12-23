@@ -5,12 +5,15 @@ import {
 
 // Both devices resolve turns locally, so they must play the same rulebook.
 const RULES = JSON.stringify(defaultRules);
-import type { Id, Move } from "../../../packages/game-types/index.ts";
+import type { Id, Move, Skill } from "../../../packages/game-types/index.ts";
 
 type Team = { id: Id; order: number[]; name?: string; registered?: boolean };
 type Hooks = {
   room: (code: string) => void;
-  start: (home: Team, away: Team, matchId: string) => void;
+  /** shots: both players enabled the finishing moment. */
+  start: (home: Team, away: Team, matchId: string, shots: boolean) => void;
+  /** Cards are revealed. Return true if this pairing needs a finishing moment. */
+  moment?: (home: Move, away: Move) => boolean;
   turn: (home: Move, away: Move) => void;
   error: (msg: string) => void;
 };
@@ -77,6 +80,10 @@ function move(value: unknown): Move {
   );
   return { card, boost };
 }
+function skill(value: unknown): Skill {
+  check(value === -1 || value === 0 || value === 1);
+  return value;
+}
 
 // Private friend matches only. Both clients run the rules locally.
 export function connect(
@@ -84,6 +91,7 @@ export function connect(
   code: string,
   local: Team,
   hooks: Hooks,
+  options: { shots?: boolean } = {},
 ) {
   const room = host
     ? hex(crypto.getRandomValues(new Uint8Array(3))).toUpperCase()
@@ -97,7 +105,11 @@ export function connect(
   let game = 1,
     round = 0,
     opponent: Team | undefined;
-  let ours: { choice: Move; salt: string } | undefined,
+  // A turn has a card stage and, for a pure chance, a sealed skill stage.
+  let stage: "card" | "skill" = "card",
+    cards: [Move, Move] | undefined,
+    shots = false;
+  let ours: { choice: Move | Skill; salt: string } | undefined,
     theirHash: string | undefined;
   let confirmed = false,
     ready = false,
@@ -123,7 +135,7 @@ export function connect(
   }
   function send(data: Record<string, unknown>) {
     check(link);
-    if (!closed) link.send({ game, round, ...data });
+    if (!closed) link.send({ game, round, stage, ...data });
   }
   // Serialize all packets, including async digest checks. A fast peer may
   // commit the next move while this screen still shows the last result.
@@ -137,16 +149,12 @@ export function connect(
         ),
       );
   }
-  async function digest(choice: Move, salt: string, home: boolean) {
-    const data = JSON.stringify([
-      room,
-      game,
-      round,
-      home,
-      choice.card,
-      choice.boost,
-      salt,
-    ]);
+  async function digest(choice: Move | Skill, salt: string, home: boolean) {
+    const data = JSON.stringify(
+      typeof choice === "number"
+        ? [room, game, round, "skill", home, choice, salt]
+        : [room, game, round, home, choice.card, choice.boost, salt],
+    );
     return hex(
       new Uint8Array(
         await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data)),
@@ -163,10 +171,13 @@ export function connect(
     check(opponent);
     ready = remoteReady = false;
     round = 0;
+    stage = "card";
+    cards = undefined;
     hooks.start(
       team(host ? local : opponent),
       team(host ? opponent : local),
       series + "_" + game,
+      shots,
     );
   }
   function restart() {
@@ -177,7 +188,11 @@ export function connect(
   }
   async function receive(data: unknown) {
     object(data);
-    check(data.game === game && data.round === round);
+    check(
+      data.game === game &&
+        data.round === round &&
+        (data.stage ?? "card") === stage,
+    );
     if (data.kind === "hello") {
       check(!opponent);
       if (data.rules !== RULES)
@@ -192,6 +207,7 @@ export function connect(
         series = data.series;
       }
       opponent = team(data.team);
+      shots = options.shots === true && data.shots === true;
       clearTimeout(deadline);
       start();
       return;
@@ -221,15 +237,31 @@ export function connect(
         typeof data.salt === "string" &&
         /^[a-f0-9]{32}$/.test(data.salt),
     );
-    const remote = move(data.choice);
+    const remote = stage === "card" ? move(data.choice) : skill(data.choice);
     check((await digest(remote, data.salt, !host)) === theirHash);
     if (closed) return;
     clearTimeout(deadline);
     const here = ours.choice;
-    round++;
     ours = theirHash = undefined;
     confirmed = false;
-    hooks.turn(host ? here : remote, host ? remote : here);
+    if (stage === "card") {
+      const pair = (host ? [here, remote] : [remote, here]) as [Move, Move];
+      if (shots && hooks.moment?.(...pair)) {
+        stage = "skill";
+        cards = pair;
+        return;
+      }
+      round++;
+      hooks.turn(...pair);
+      return;
+    }
+    check(cards);
+    const [home, away] = cards;
+    const skills = (host ? [here, remote] : [remote, here]) as [Skill, Skill];
+    round++;
+    stage = "card";
+    cards = undefined;
+    hooks.turn({ ...home, skill: skills[0] }, { ...away, skill: skills[1] });
   }
   function attach(channel: Channel) {
     if (closed || link) {
@@ -242,7 +274,13 @@ export function connect(
     );
     channel.on("open", () =>
       enqueue(() =>
-        send({ kind: "hello", series, team: team(local), rules: RULES }),
+        send({
+          kind: "hello",
+          series,
+          team: team(local),
+          rules: RULES,
+          shots: options.shots === true,
+        }),
       ),
     );
     channel.on("data", (data) => enqueue(() => receive(data)));
@@ -279,22 +317,31 @@ export function connect(
     });
     p.on("close", () => fail());
   }
+  function seal(choice: Move | Skill) {
+    confirmed = true;
+    enqueue(async () => {
+      const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+      ours = { choice, salt };
+      const hash = await digest(choice, salt, host);
+      if (closed) return;
+      send({ kind: "commit", hash });
+      reveal();
+    });
+  }
   void Promise.resolve()
     .then(open)
     .catch(() => fail("Der Verbindungsdienst ist gerade nicht erreichbar."));
   return {
     close,
     play(choice: Move) {
-      if (closed || !opponent || confirmed || round >= 6) return;
-      confirmed = true;
-      enqueue(async () => {
-        const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
-        ours = { choice: move(choice), salt };
-        const hash = await digest(ours.choice, salt, host);
-        if (closed) return;
-        send({ kind: "commit", hash });
-        reveal();
-      });
+      if (closed || !opponent || confirmed || round >= 6 || stage !== "card")
+        return;
+      seal(move(choice));
+    },
+    /** Sends the own timing of a finishing moment, sealed like a card. */
+    shoot(value: Skill) {
+      if (closed || !opponent || confirmed || stage !== "skill") return;
+      seal(skill(value));
     },
     rematch() {
       if (closed || round !== 6 || ready) return;

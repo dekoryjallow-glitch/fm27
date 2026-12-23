@@ -1,6 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { teams, cards } from "../../../packages/game-data/index.ts";
+import {
+  teams,
+  cards,
+  zones,
+  lanes,
+} from "../../../packages/game-data/index.ts";
 import {
   kickoff,
   attacking,
@@ -12,6 +17,13 @@ import {
   winner,
   outcome,
   xg,
+  assess,
+  prospect,
+  skillMatters,
+  botSkill,
+  levels,
+  type Level,
+  explain,
 } from "../../../packages/game-engine/index.ts";
 import type {
   Id,
@@ -19,7 +31,11 @@ import type {
   Side,
   Slot,
   Match,
+  Skill,
+  Zone,
 } from "../../../packages/game-types/index.ts";
+import Shot from "./Shot";
+import Lanes from "./Lanes";
 import Lineup from "./Lineup";
 import Replay, { Preview } from "./Replay";
 import { Portrait } from "./Portrait";
@@ -40,6 +56,7 @@ type Phase =
   | "online"
   | "room"
   | "play"
+  | "shot"
   | "pass"
   | "waiting"
   | "replay"
@@ -88,6 +105,20 @@ function App() {
     [boost, push] = useState(false),
     [secret, hide] = useState<Move | null>(null);
   const [ended, finish] = useState(false);
+  const [skillOn, toggleSkill] = useState(get("skill") !== "off");
+  const [buildOn, toggleBuild] = useState(get("build") !== "off");
+  const [zone, lane] = useState<Zone | null>(null);
+  const [strength, setStrength] = useState<Level>(() => {
+    const n = Number(get("level") ?? 1);
+    return n === 0 || n === 2 ? n : 1;
+  });
+  const [shot, aim] = useState<{
+    home: Move;
+    away: Move;
+    keeper: boolean;
+    title: string;
+    stakes: [string, string, string];
+  } | null>(null);
   const link = useRef<ReturnType<typeof connect> | null>(null);
   const rules = useRef<HTMLDialogElement>(null);
   const t = m.log.length,
@@ -180,8 +211,10 @@ function App() {
   function clear() {
     hide(null);
     pick(null);
+    lane(null);
     push(false);
     finish(false);
+    aim(null);
   }
   function back() {
     link.current?.close();
@@ -197,7 +230,11 @@ function App() {
     setMode(kind);
     clear();
     const game = kickoff(...ids, order);
-    if (kind === "cpu") game.soloBonus = bonuses(c, ids[0], order[0]);
+    if (kind === "cpu") {
+      game.soloBonus = bonuses(c, ids[0], order[0]);
+      if (skillOn) game.skillShots = true;
+      if (buildOn) game.buildUp = true;
+    }
     set(game);
     go("play");
     fx("lock");
@@ -220,7 +257,7 @@ function App() {
       },
       {
         room: roomCode,
-        start: (x, y, matchId) => {
+        start: (x, y, matchId, shots) => {
           const other = host ? y : x;
           rival.current = {
             name: other.name ?? "Gast",
@@ -228,10 +265,13 @@ function App() {
             registered: !!other.registered,
           };
           game = kickoff(x.id, y.id, [x.order, y.order]);
+          if (shots) game.skillShots = true;
           set(game);
           clear();
           go("play");
         },
+        // Both cards are public now; a pure chance opens the moment for both.
+        moment: (x, y) => offer(game, x, y, host ? 0 : 1),
         turn: (x, y) => {
           previous(game);
           game = resolveTurn(game, x, y);
@@ -248,14 +288,17 @@ function App() {
           go("error");
         },
       },
+      { shots: skillOn },
     );
   }
   function lock() {
-    if (card === null) return;
-    const move = { card, boost };
+    if (card === null || (m.buildUp && zone === null)) return;
+    const move: Move = { card, boost };
+    if (m.buildUp && zone !== null) move.zone = zone;
     fx("lock");
     pick(null);
     push(false);
+    lane(null);
     if (online) {
       msg("Warte auf den anderen Zug");
       go("waiting");
@@ -267,14 +310,49 @@ function App() {
       go("pass");
       return;
     }
+    const away = mode === "cpu" ? bot(m, 1, Math.random) : move;
+    // The CPU times its moment now; it stays hidden until resolution.
+    if (
+      mode === "cpu" &&
+      offer(m, move, { ...away, skill: botSkill(strength, Math.random) }, 0)
+    )
+      return;
     previous(m);
-    set(
-      resolveTurn(
-        m,
-        secret ?? move,
-        mode === "cpu" ? bot(m, 1, Math.random) : move,
-      ),
-    );
+    set(resolveTurn(m, secret ?? move, away));
+    clear();
+    go("replay");
+  }
+  // Opens the finishing moment if this locked pairing is a pure chance.
+  function offer(game: Match, home: Move, away: Move, me: Side) {
+    if (!game.skillShots) return false;
+    const x = assess(game, home, away);
+    if (!skillMatters(x.power)) return false;
+    const keeper = x.a !== me;
+    const say = (p: number) =>
+      ({ goal: "Tor", chance: "Chance", block: "Block" })[prospect(game, p)];
+    aim({
+      home,
+      away,
+      keeper,
+      title: x.first[0] + " vs. " + x.second[0],
+      stakes: keeper
+        ? [say(x.power - 1), say(x.power), say(x.power + 1)]
+        : [say(x.power + 1), say(x.power), say(x.power - 1)],
+    });
+    go("shot");
+    return true;
+  }
+  function shoot(skill: Skill) {
+    if (!shot) return;
+    if (online) {
+      aim(null);
+      msg("Warte auf den anderen Abschluss");
+      go("waiting");
+      link.current?.shoot(skill);
+      return;
+    }
+    previous(m);
+    set(resolveTurn(m, { ...shot.home, skill }, shot.away));
     clear();
     go("replay");
   }
@@ -358,7 +436,9 @@ function App() {
           : "Rivale";
   const result = (e: Match["log"][number]) =>
     e.goal ? "Tor!" : e.power === 1 ? "Parade · Chance" : "Block";
-  const hasGame = ["play", "replay", "pass", "end", "waiting"].includes(phase);
+  const hasGame = ["play", "shot", "replay", "pass", "end", "waiting"].includes(
+    phase,
+  );
   if (hub.loading && phase === "home")
     return (
       <main>
@@ -442,6 +522,50 @@ function App() {
           }}
         >
           Vibration · {haptic ? "An" : "Aus"} (falls verfügbar)
+        </button>
+        <p>
+          Abschluss-Moment (Beta, gegen die CPU und online, wenn beide ihn
+          eingeschaltet haben): Bei einer reinen Chance entscheidet dein Timing:
+          grün Tor, hell Chance, daneben vertan. In der Abwehr gilt das für
+          deinen Torwart.
+        </p>
+        <button
+          className="soft"
+          aria-pressed={skillOn}
+          onClick={() => {
+            toggleSkill(!skillOn);
+            save("skill", skillOn ? "off" : "on");
+          }}
+        >
+          Abschluss-Moment · {skillOn ? "An" : "Aus"}
+        </button>
+        <p>
+          Drei-Takt-Angriff (Beta, nur gegen die CPU): Erst wählst du verdeckt
+          eine Zone, dann die Karte, dann folgt der Abschluss. Jede
+          Angriffskarte hat ihre Lieblingszone. Läuft sie dort in die
+          Verdichtung, wird aus einem klaren Tor eine Chance. Ist die Zone frei,
+          wird aus einem Block eine Chance. Eine Chance bleibt eine Chance.
+        </p>
+        <button
+          className="soft"
+          aria-pressed={buildOn}
+          onClick={() => {
+            toggleBuild(!buildOn);
+            save("build", buildOn ? "off" : "on");
+          }}
+        >
+          Drei-Takt-Angriff · {buildOn ? "An" : "Aus"}
+        </button>
+        <button
+          className="soft"
+          disabled={!skillOn}
+          onClick={() => {
+            const next = ((strength + 1) % 3) as Level;
+            setStrength(next);
+            save("level", String(next));
+          }}
+        >
+          CPU-Abschluss · {levels[strength]}
         </button>
         <button className="primary" onClick={() => rules.current?.close()}>
           Verstanden
@@ -632,6 +756,7 @@ function App() {
               6,
               t +
                 (phase === "play" ||
+                phase === "shot" ||
                 phase === "pass" ||
                 (phase === "waiting" && t < 6)
                   ? 1
@@ -658,20 +783,51 @@ function App() {
           <h3>{message}</h3>
         </article>
       )}
-      {phase === "play" && (
+      {phase === "play" && m.buildUp && zone === null && (
         <>
           <div className="turn">
             <b>{r ? "Verteidigen" : "Angreifen"}</b>
             <small>
+              Schritt 1/2 · {sideLabel(s)} · {t + 1} / 6
+            </small>
+          </div>
+          <Lanes
+            defending={!!r}
+            open={r ? available(m, (1 - s) as Side) : available(m, s)}
+            onPick={(z) => {
+              fx("lock");
+              lane(z);
+            }}
+          />
+        </>
+      )}
+      {phase === "play" && (!m.buildUp || zone !== null) && (
+        <>
+          <div className="turn">
+            <b>{r ? "Verteidigen" : "Angreifen"}</b>
+            <small>
+              {m.buildUp ? "Schritt 2/2 · " : ""}
               {sideLabel(s)} · {t + 1} / 6
             </small>
           </div>
+          {m.buildUp && zone !== null && (
+            <button className="zoneChip" onClick={() => lane(null)}>
+              {r ? "Verdichtet" : "Angriff"}: <b>{zones[zone]}</b>
+              <span>ändern</span>
+            </button>
+          )}
           <Preview card={card} defending={!!r} />
           <div className="hand">
             {cards[r].map(([name, , good, bad, slot], i) => {
               const j = m.orders[s][slot],
                 p = playClub.players[j],
                 used = !available(m, s).includes(i as Slot);
+              // Strike counters the opponent has already spent.
+              const left = (n: string) =>
+                available(m, (1 - s) as Side).includes(
+                  cards[1 - r].findIndex((c) => c[0] === n) as Slot,
+                );
+              const fit = m.buildUp && !r && zone !== null;
               return (
                 <button
                   key={name}
@@ -687,8 +843,25 @@ function App() {
                     {m.soloBonus?.[slot] ? " ★" : ""}
                   </small>
                   <b>{name}</b>
-                  <span>+ {good}</span>
-                  <span>− {bad}</span>
+                  <span className={"plus" + (left(good) ? "" : " gone")}>
+                    {r ? "stoppt " : "schlägt "}
+                    {good}
+                  </span>
+                  <span className={"minus" + (left(bad) ? "" : " gone")}>
+                    {r ? "verliert gg. " : "scheitert an "}
+                    {bad}
+                  </span>
+                  {fit && (
+                    <em
+                      className={
+                        "fit" + (lanes[i].includes(zone!) ? " on" : "")
+                      }
+                    >
+                      {lanes[i].includes(zone!)
+                        ? "passt zur Zone"
+                        : "ohne Zonenwirkung"}
+                    </em>
+                  )}
                   {used && <strong>Gespielt</strong>}
                 </button>
               );
@@ -696,7 +869,7 @@ function App() {
           </div>
           <p className="hint">
             {card === null
-              ? "Wähle deine Taktik. Jede Karte gilt einmal."
+              ? "Wähle eine Karte. Durchgestrichen hat der Gegner nicht mehr."
               : cards[r][card][1]}
           </p>
           <div className="duo actions">
@@ -714,6 +887,16 @@ function App() {
           </div>
         </>
       )}
+      {phase === "shot" && shot && (
+        <Shot
+          key={t}
+          keeper={shot.keeper}
+          title={shot.title}
+          stakes={shot.stakes}
+          slow={reduced}
+          onDone={shoot}
+        />
+      )}
       {phase === "replay" && last && (
         <>
           <div className="turn">
@@ -728,18 +911,23 @@ function App() {
           />
           <article className="verdict">
             <small>
-              {cards[0][last.off.card][0]} {last.off.boost ? "↑" : ""} vs.{" "}
-              {cards[1][last.def.card][0]} {last.def.boost ? "↑" : ""}
+              {cards[0][last.off.card][0]} {last.off.boost ? "↑" : ""}
+              {last.off.zone !== undefined
+                ? " (" + zones[last.off.zone] + ")"
+                : ""}{" "}
+              vs. {cards[1][last.def.card][0]} {last.def.boost ? "↑" : ""}
+              {last.def.zone !== undefined
+                ? " (" + zones[last.def.zone] + ")"
+                : ""}
             </small>
             <h2>{ended ? result(last) : "Spielzug …"}</h2>
             {ended && (
               <>
-                <p>{last.reason}</p>
-                <small>
-                  Basis {last.base} · Duell {last.edge} · Druck{" "}
-                  {Number(last.off.boost) - Number(last.def.boost)} ={" "}
-                  {last.power}
-                </small>
+                <p className="why">{explain(last).why}</p>
+                {explain(last).build && (
+                  <p className="build">{explain(last).build}</p>
+                )}
+                <p className="line">{explain(last).line}</p>
               </>
             )}
           </article>
@@ -788,7 +976,10 @@ function App() {
               <small>
                 {15 * (i + 1)}′ · {teams[m.teams[e.attack]].short}
               </small>
-              <span>{cards[0][e.off.card][0]}</span>
+              <span>
+                {cards[0][e.off.card][0]}
+                <small> vs. {cards[1][e.def.card][0]}</small>
+              </span>
               <b>{result(e)}</b>
             </div>
           ))}
