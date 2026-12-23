@@ -35,6 +35,8 @@ import type {
   Zone,
 } from "../../../packages/game-types/index.ts";
 import Shot from "./Shot";
+import Spielzug from "./Move";
+import type { Setup } from "../../../packages/game-engine/move.ts";
 import Lanes from "./Lanes";
 import { Daily } from "./Daily";
 import { shapeFor } from "./Formation";
@@ -58,6 +60,7 @@ type Phase =
   | "online"
   | "room"
   | "play"
+  | "move"
   | "shot"
   | "pass"
   | "waiting"
@@ -124,6 +127,9 @@ function App() {
   const [skillOn, toggleSkill] = useState(get("skill") !== "off");
   const [buildOn, toggleBuild] = useState(get("build") !== "off");
   const [zone, lane] = useState<Zone | null>(null);
+  // CPU matches are played as "Spielzug"; the card game stays switchable.
+  const [moveOn, toggleMove] = useState(get("move") !== "off");
+  const [duel, setDuel] = useState<{ setup: Setup; n: number } | null>(null);
   const [strength, setStrength] = useState<Level>(() => {
     const n = Number(get("level") ?? 1);
     return n === 0 || n === 2 ? n : 1;
@@ -172,23 +178,12 @@ function App() {
       goals = m.score[me],
       against = m.score[1 - me],
       [made, allowed] = me ? xg(m).reverse() : xg(m);
-    const next = reward(
-      c,
+    grant(
+      me,
       outcome(m, me),
+      against,
       online ? rival.current.name : undefined,
     );
-    if (mode === "cpu" && !against)
-      next.xp += tier(c.counts[m.teams[0] * 12]) * 5;
-    next.packs = c.packs + 1 + level(next.xp) - level(c.xp);
-    award(
-      "+" +
-        (next.xp - c.xp) +
-        " XP · +" +
-        (next.packs - c.packs) +
-        " Pack" +
-        (next.packs - c.packs > 1 ? "s · Level " + level(next.xp) : ""),
-    );
-    commit(next);
     if (
       online &&
       hub.account.user &&
@@ -245,9 +240,45 @@ function App() {
     if (location.hash)
       history.replaceState(null, "", location.pathname + location.search);
   }
+  function grant(
+    me: 0 | 1,
+    k: 0 | 1 | 2,
+    against: number,
+    rivalName?: string,
+  ) {
+    const next = reward(c, k, rivalName);
+    if (mode === "cpu" && !against)
+      next.xp += tier(c.counts[(duel?.setup.teams[0] ?? m.teams[me]) * 12]) * 5;
+    next.packs = c.packs + 1 + level(next.xp) - level(c.xp);
+    award(
+      "+" +
+        (next.xp - c.xp) +
+        " XP · +" +
+        (next.packs - c.packs) +
+        " Pack" +
+        (next.packs - c.packs > 1 ? "s · Level " + level(next.xp) : ""),
+    );
+    commit(next);
+  }
   function start(kind: "cpu" | "local") {
     setMode(kind);
     clear();
+    if (kind === "cpu" && moveOn) {
+      const rivalId = ids[1];
+      setDuel((old) => ({
+        n: (old?.n ?? 0) + 1,
+        setup: {
+          teams: [ids[0], rivalId],
+          orders: [[...order[0]], [...order[1]]],
+          level: strength,
+          bonus: bonuses(c, ids[0], order[0]),
+        },
+      }));
+      go("move");
+      fx("lock");
+      return;
+    }
+    setDuel(null);
     const game = kickoff(...ids, order);
     if (kind === "cpu") {
       game.soloBonus = bonuses(c, ids[0], order[0]);
@@ -537,7 +568,34 @@ function App() {
       <dialog ref={rules}>
         <h2>So spielst du</h2>
         <p>
-          Heim beginnt. Wählt verdeckt je eine Karte. Nach jedem der sechs Züge
+          <b>Gegen CPU (Spielzug):</b> Drei Angriffe je Seite. Passe höchstens
+          zweimal, dann schieße: Ziel wählen, Visier stoppen. Die Abwehr springt
+          in einen Passweg. Beim Verteidigen stellst du den Mann zu, den du
+          erwartest, und wählst die Ecke für deinen Torwart. Bei Gleichstand
+          Elfmeterschießen.
+        </p>
+        <button
+          className="soft"
+          aria-pressed={moveOn}
+          onClick={() => {
+            toggleMove(!moveOn);
+            save("move", moveOn ? "off" : "on");
+          }}
+        >
+          Gegen CPU: {moveOn ? "Spielzug" : "Kartenspiel"}
+        </button>
+        <button
+          className="soft"
+          onClick={() => {
+            const next = ((strength + 1) % 3) as Level;
+            setStrength(next);
+            save("level", String(next));
+          }}
+        >
+          CPU-Stärke · {levels[strength]}
+        </button>
+        <p>
+          <b>Kartenspiel</b> (online und an einem Handy): Heim beginnt. Wählt verdeckt je eine Karte. Nach jedem der sechs Züge
           wechselt der Ball. Jede Karte ist einmal spielbar.
         </p>
         <p>
@@ -601,17 +659,6 @@ function App() {
           }}
         >
           Drei-Takt-Angriff · {buildOn ? "An" : "Aus"}
-        </button>
-        <button
-          className="soft"
-          disabled={!skillOn}
-          onClick={() => {
-            const next = ((strength + 1) % 3) as Level;
-            setStrength(next);
-            save("level", String(next));
-          }}
-        >
-          CPU-Abschluss · {levels[strength]}
         </button>
         <button className="primary" onClick={() => rules.current?.close()}>
           Verstanden
@@ -681,6 +728,7 @@ function App() {
             onClick={() => {
               tutorial(true);
               start("cpu");
+              if (moveOn) rules.current?.showModal();
             }}
           >
             Erste Partie mit Anleitung ↗
@@ -718,6 +766,19 @@ function App() {
         <button className="exit" onClick={() => go("profile")}>
           Profil · Freunde · Rangliste
         </button>
+      )}
+      {phase === "move" && duel && (
+        <Spielzug
+          key={duel.n}
+          setup={duel.setup}
+          cue={fx}
+          reduced={reduced}
+          prize={prize}
+          onFinish={([own, other]) => grant(0, own > other ? 0 : 2, other)}
+          onRematch={() => start("cpu")}
+          onReward={openPack}
+          onLeave={back}
+        />
       )}
       {phase === "lineup" && (
         <>
@@ -1133,7 +1194,7 @@ function App() {
           Belohnung öffnen
         </button>
       )}
-      {phase !== "home" && phase !== "lineup" && phase !== "pack" && (
+      {!["home", "lineup", "pack", "move"].includes(phase) && (
         <button
           className="exit"
           onClick={() => {
