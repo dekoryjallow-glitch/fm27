@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="F9">
+<rect width="200" height="200" rx="44" fill="#080d14"/>
+<g transform="translate(100 100) scale(.84) translate(-100 -100) translate(17 0) skewX(-10)" fill="none" stroke-width="26">
+<g stroke="#f5f8ff"><path d="M44 36V170M44 49H102M44 101H92"/></g><g stroke="#c5ff42"><circle cx="146" cy="77" r="28"/><path d="M174 77V105C174 140 156 157 128 157"/></g></g>
+</svg>
