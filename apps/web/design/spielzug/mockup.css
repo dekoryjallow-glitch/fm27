@@ -1,0 +1,17 @@
+main.mock { height: 100dvh; min-height: 560px; display: flex; flex-direction: column; }
+.mock .top { flex: none; }
+.mock .board b { font-size: 28px; }
+.mock .turn { margin: 8px 0; }
+.mock .field { flex: 1; min-height: 0; position: relative; }
+.mock .field svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 14px; background: #041628; box-shadow: 0 12px 32px #0006, 0 0 0 1px #bde8ff24; touch-action: none; }
+.mock .field .f9-flood { filter: drop-shadow(0 0 5px #7edfff); }
+.mock .hand { grid-template-columns: repeat(3, minmax(0, 1fr)); flex: none; }
+.mock .hand button { min-height: 76px; padding: 8px; }
+.mock .hand b { font-size: 14px; margin: 14px 0 4px; }
+.mock .hand button > span { font-size: 11px; }
+.mock .hand .face { width: 75%; }
+.mock .hint { min-height: 38px; margin: 6px 0; font-size: 12px; }
+.mock .primary { flex: none; }
+.mock .verdict { margin: 8px 0; flex: none; }
+.mock .verdict h2 { font-size: 34px; margin: 4px 0; }
+.mock .verdict .why { margin: 4px 0; font-size: 14px; }

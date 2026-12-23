@@ -1,4 +1,5 @@
 # Mockup: Spielzug selbst spielen
 
-Spielbarer Entwurf, unabhängig vom Spiel. Läuft als Higgsfield-Game (`index.html` + `client.js`).
-Die Bilder (Stadion, Spieler) sind mit Higgsfield erzeugt und liegen nur dort.
+Spielbarer Entwurf im Look des Spiels (nutzt `style.css`, Spielfeld, Figuren, Porträts und den Abschluss-Moment aus `src/`). Er gehört nicht zur App.
+
+Bauen (im Repo-Hauptverzeichnis): `npx vite build apps/web/design/spielzug --base=./`, danach `apps/web/public/logo.svg` nach `dist/` kopieren.

@@ -104,7 +104,7 @@ const seats = Array.from({ length: 77 }, (_, i) => ({
   ][(i * i * 3 + i * 19 + Math.floor(i / 11)) % 7],
 }));
 
-const Pitch = memo(function Pitch({ id }: { id: string }) {
+export const Pitch = memo(function Pitch({ id }: { id: string }) {
   return (
     <>
       <defs>
@@ -245,7 +245,7 @@ const Pitch = memo(function Pitch({ id }: { id: string }) {
     </>
   );
 });
-function Player({
+export function Player({
   at,
   to,
   color,
