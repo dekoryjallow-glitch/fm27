@@ -64,7 +64,7 @@ function ui() {
     t(S.passes ? `Tippe einen Mitspieler an (noch ${S.passes} ${S.passes > 1 ? "Pässe" : "Pass"}) oder schieß.` : "Keine Pässe mehr. Schieß!");
     btn.hidden = false;
     btn.textContent = `Jetzt schießen · ${word(quality(S.men[S.carrier]))}`;
-    if (S.passes) hint.textContent = "";
+    if (S.passes) hint.textContent = "Die Abwehr springt in einen Passweg, am liebsten zum gefährlichsten Mann. Überrasch sie.";
   } else if (S.mode === "choose") {
     t("Wen spielt die CPU an? Tippe ihn an und stell ihn zu.");
     hint.textContent = `Die CPU hat noch ${S.passes} ${S.passes > 1 ? "Pässe" : "Pass"}. Grün heißt: von dort wird es gefährlich.`;
@@ -243,6 +243,7 @@ function draw() {
   poly([P(-8, 0), P(8, 0), P(8, 5), P(-8, 5)]);
   // goal and net
   const { x: gx, top, base, half } = GOAL;
+  g.fillStyle = "#04080ecc"; g.fillRect(gx - half, top, half * 2, base - top);
   g.strokeStyle = "#ffffff44"; g.lineWidth = 1;
   for (let i = -half; i <= half; i += 10) line({ x: gx + i, y: top }, { x: gx + i, y: base });
   for (let j = top; j <= base; j += 9) line({ x: gx - half, y: j }, { x: gx + half, y: j });
