@@ -36,6 +36,8 @@ import type {
 } from "../../../packages/game-types/index.ts";
 import Shot from "./Shot";
 import Lanes from "./Lanes";
+import { Daily } from "./Daily";
+import { shapeFor } from "./Formation";
 import Lineup from "./Lineup";
 import Replay, { Preview } from "./Replay";
 import { Portrait } from "./Portrait";
@@ -82,7 +84,8 @@ function initial(i: Id) {
   } catch {}
   return defaultOrder();
 }
-const invitation = location.hash.match(/^#([A-F0-9]{6})$/)?.[1] ?? "";
+const invitation =
+  location.hash.match(/^#([A-F0-9]{6})$/i)?.[1]?.toUpperCase() ?? "";
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 function App() {
   const [phase, go] = useState<Phase>(invitation ? "online" : "home");
@@ -98,6 +101,19 @@ function App() {
   const [code, enter] = useState(invitation);
   const [room, roomCode] = useState("");
   const [message, msg] = useState("");
+  const [reconnecting, reconnect] = useState(false);
+  const [gone, disconnected] = useState(false);
+  const [coach, tutorial] = useState(get("coach") !== "done");
+  const [lineupOrigin, returnTo] = useState<"home" | "online">("home");
+  const inviteUrl = location.href.split("#")[0] + "#" + room;
+  async function copyInvite() {
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      copied(true);
+    } catch {
+      window.prompt("Einladungslink kopieren", inviteUrl);
+    }
+  }
   const [copy, copied] = useState(false);
   const [sound, audio] = useState(get("sound") !== "off"),
     [haptic, vibrate] = useState(get("haptics") !== "off");
@@ -220,9 +236,12 @@ function App() {
     link.current?.close();
     link.current = null;
     clear();
+    reconnect(false);
+    disconnected(false);
     roomCode("");
     copied(false);
     go("home");
+    enter("");
     if (location.hash)
       history.replaceState(null, "", location.pathname + location.search);
   }
@@ -243,6 +262,8 @@ function App() {
     clear();
     setMode(host ? "host" : "guest");
     go("room");
+    reconnect(false);
+    disconnected(false);
     roomCode("");
     copied(false);
     let game: Match;
@@ -257,6 +278,7 @@ function App() {
       },
       {
         room: roomCode,
+        reconnecting: reconnect,
         start: (x, y, matchId, shots) => {
           const other = host ? y : x;
           rival.current = {
@@ -280,8 +302,10 @@ function App() {
           go("replay");
         },
         error: (why) => {
+          reconnect(false);
           if (game?.log.length === 6) {
-            go("end");
+            disconnected(true);
+            go((current) => (current === "waiting" ? "end" : current));
             return;
           }
           msg(why);
@@ -292,7 +316,16 @@ function App() {
     );
   }
   function lock() {
-    if (card === null || (m.buildUp && zone === null)) return;
+    if (
+      card === null ||
+      (m.buildUp && zone === null) ||
+      (online && reconnecting)
+    )
+      return;
+    if (coach && mode === "cpu" && t === 1) {
+      tutorial(false);
+      save("coach", "done");
+    }
     const move: Move = { card, boost };
     if (m.buildUp && zone !== null) move.zone = zone;
     fx("lock");
@@ -365,8 +398,16 @@ function App() {
     change(orders);
   }
   function lineup(i: Side) {
+    returnTo(phase === "online" ? "online" : "home");
     editor(i);
     go("lineup");
+  }
+  function updateOrder(v: number[]) {
+    const pair: [number[], number[]] = [...order];
+    pair[edit] = v;
+    change(pair);
+    if (!edit) save("team" + ids[0], JSON.stringify(v));
+    fx("lock");
   }
   function selector(i: Side) {
     return (
@@ -380,7 +421,7 @@ function App() {
           >
             {teams.map((c, k) => (
               <option key={k} value={k}>
-                {c.name} · {c.shape}
+                {c.name} · {shapeFor(k as Id)}
               </option>
             ))}
           </select>
@@ -439,7 +480,7 @@ function App() {
   const hasGame = ["play", "shot", "replay", "pass", "end", "waiting"].includes(
     phase,
   );
-  if (hub.loading && phase === "home")
+  if (hub.loading && (phase === "home" || phase === "online"))
     return (
       <main>
         <p>Club wird geladen …</p>
@@ -459,7 +500,7 @@ function App() {
     >
       <header className="top">
         <div className="brand">
-          FALSCHE <i>9</i>
+          <img className="logo" src="logo.svg" alt="Falsche 9" />
         </div>
         <button className="quiet" onClick={() => rules.current?.showModal()}>
           Regeln
@@ -488,6 +529,11 @@ function App() {
           </svg>
         </button>
       </header>
+      {online && reconnecting && (
+        <p className="network" role="status">
+          Verbindung unterbrochen. Wir verbinden euch erneut. Tab offen lassen.
+        </p>
+      )}
       <dialog ref={rules}>
         <h2>So spielst du</h2>
         <p>
@@ -574,6 +620,7 @@ function App() {
       {phase === "pack" && (
         <Pack
           cards={c.pending}
+          counts={c.counts}
           sound={sound}
           haptic={haptic}
           onDone={() => {
@@ -600,10 +647,10 @@ function App() {
             </button>
           </div>
           <div className="intro">
-            <span className="tag">Saison 01 &nbsp; / &nbsp; Flutlicht</span>
+            <span className="tag">Closed Beta &nbsp; / &nbsp; Saison 01</span>
             <h1>{club.name}</h1>
             <span>
-              {club.shape} &nbsp;·&nbsp; {club.style}
+              {shapeFor(ids[0])} &nbsp;·&nbsp; {club.style}
             </span>
           </div>
           {hero()}
@@ -618,6 +665,27 @@ function App() {
               </button>
             ))}
           </nav>
+          <button className="primary" onClick={() => go("online")}>
+            Online-Duell <span>↗</span>
+          </button>
+          <div className="duo">
+            <button className="soft" onClick={() => start("cpu")}>
+              Gegen CPU
+            </button>
+            <button className="soft" onClick={() => start("local")}>
+              Ein Handy
+            </button>
+          </div>
+          <button
+            className="guideLink"
+            onClick={() => {
+              tutorial(true);
+              start("cpu");
+            }}
+          >
+            Erste Partie mit Anleitung ↗
+          </button>
+          <Daily club={c} />
           <button
             className="packrow"
             onClick={() =>
@@ -643,17 +711,6 @@ function App() {
             <span>Meine Startelf</span>
             <span>11 + 1 &nbsp; ↗</span>
           </button>
-          <button className="primary" onClick={() => go("online")}>
-            Online-Duell <span>↗</span>
-          </button>
-          <div className="duo">
-            <button className="soft" onClick={() => start("cpu")}>
-              Gegen CPU
-            </button>
-            <button className="soft" onClick={() => start("local")}>
-              Ein Handy
-            </button>
-          </div>
           {selector(1)}
         </>
       )}
@@ -663,46 +720,72 @@ function App() {
         </button>
       )}
       {phase === "lineup" && (
-        <Lineup
-          id={ids[edit]}
-          order={order[edit]}
-          onChange={(v) => {
-            const pair: [number[], number[]] = [...order];
-            pair[edit] = v;
-            change(pair);
-            if (!edit) save("team" + ids[0], JSON.stringify(v));
-            fx("lock");
-          }}
-          onBack={() => go("home")}
-        />
+        <>
+          <Lineup
+            id={ids[edit]}
+            order={order[edit]}
+            onChange={updateOrder}
+            onBack={() => go(lineupOrigin)}
+          />
+        </>
       )}
       {phase === "online" && (
         <>
-          <h2>Privates Duell</h2>
+          <h2>
+            {invitation && code === invitation
+              ? "Du bist eingeladen"
+              : "Privates Duell"}
+          </h2>
           {selector(0)}
           <p>
             Jeder spielt mit seiner eigenen Startelf. Bleibt während der Partie
             in diesem Tab.
           </p>
-          <button className="primary" onClick={() => join(true)}>
-            Raum erstellen
-          </button>
-          <div className="join">
+          {!code && (
+            <button className="primary" onClick={() => join(true)}>
+              Raum erstellen
+            </button>
+          )}
+          <form
+            className="join"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (/^[A-F0-9]{6}$/.test(code)) join(false);
+            }}
+          >
             <input
               placeholder="Raumcode"
               aria-label="Raumcode"
               value={code}
               maxLength={6}
+              autoComplete="off"
+              spellCheck={false}
+              autoCapitalize="characters"
+              onPaste={(e) => {
+                const pasted = e.clipboardData
+                  .getData("text")
+                  .trim()
+                  .match(/(?:^|#)([a-f0-9]{6})$/i);
+                if (pasted) {
+                  e.preventDefault();
+                  enter(pasted[1].toUpperCase());
+                }
+              }}
               onChange={(e) => enter(e.target.value.toUpperCase().trim())}
             />
             <button
-              className="soft"
+              className={code ? "primary" : "soft"}
               disabled={!/^[A-F0-9]{6}$/.test(code)}
-              onClick={() => join(false)}
+              type="submit"
             >
               Beitreten
             </button>
-          </div>
+          </form>
+          {code && (
+            <button className="exit" onClick={() => join(true)}>
+              Stattdessen eigenen Raum erstellen
+            </button>
+          )}
         </>
       )}
       {phase === "room" && (
@@ -715,21 +798,28 @@ function App() {
               <button
                 className="primary"
                 onClick={async () => {
-                  const url = location.href.split("#")[0] + "#" + room;
+                  if (!navigator.share) return copyInvite();
                   try {
-                    if (navigator.share)
-                      await navigator.share({ title: "Falsche 9", url });
-                    else {
-                      await navigator.clipboard.writeText(url);
-                      copied(true);
-                    }
-                  } catch {
-                    window.prompt("Einladungslink", url);
+                    await navigator.share({
+                      title: "Falsche 9",
+                      text: "Spielst du mit? F9 · Raum " + room,
+                      url: inviteUrl,
+                    });
+                  } catch (e) {
+                    if (!(e instanceof DOMException && e.name === "AbortError"))
+                      await copyInvite();
                   }
                 }}
               >
-                {copy ? "Link kopiert" : "Einladung teilen"}
+                Einladung teilen
               </button>
+              <button className="exit" onClick={copyInvite}>
+                {copy ? "Link kopiert ✓" : "Link kopieren"}
+              </button>
+              <p>
+                Schick den Link an eine Person. Lass diesen Tab offen, bis ihr
+                beide im Spiel seid.
+              </p>
             </>
           ) : (
             <h2>Verbinde …</h2>
@@ -816,6 +906,30 @@ function App() {
               <span>ändern</span>
             </button>
           )}
+          {coach && mode === "cpu" && t < 2 && (
+            <aside className="coach">
+              <button
+                onClick={() => {
+                  tutorial(false);
+                  save("coach", "done");
+                }}
+              >
+                Ausblenden
+              </button>
+              <span className="tag">Training · {t + 1}/2</span>
+              <p aria-live="polite">
+                {card === null
+                  ? t === 0
+                    ? "Tippe eine Angriffskarte an. Falsche 9 schlägt Manndeckung, scheitert aber an Tief stehen."
+                    : "Jetzt verteidigst du. Das grüne Plus zeigt den Angriff, den du stoppst. Jede Karte gilt nur einmal."
+                  : boost
+                    ? "Mit Festlegen verbrauchst du deinen einzigen Druckpunkt. Tippe erneut auf Druck, um ihn zu sparen."
+                    : m.energy[s]
+                      ? "Druck verstärkt deinen Zug einmal pro Partie. Entscheide dich und tippe auf Festlegen."
+                      : "Tippe auf Festlegen. Nach sechs Zügen entscheiden Tore, dann Chancen."}
+              </p>
+            </aside>
+          )}
           <Preview card={card} defending={!!r} />
           <div className="hand">
             {cards[r].map(([name, , good, bad, slot], i) => {
@@ -881,7 +995,11 @@ function App() {
             >
               {boost ? "✓ " : ""}Druck · {m.energy[s]}/{m.rules?.energy ?? 1}
             </button>
-            <button disabled={card === null} className="primary" onClick={lock}>
+            <button
+              disabled={card === null || (online && reconnecting)}
+              className="primary"
+              onClick={lock}
+            >
               Festlegen →
             </button>
           </div>
@@ -909,7 +1027,10 @@ function App() {
             reduced={reduced || ended}
             onFinish={() => finish(true)}
           />
-          <article className="verdict">
+          <article
+            className={"verdict" + (ended && last.goal ? " scored" : "")}
+            aria-live="polite"
+          >
             <small>
               {cards[0][last.off.card][0]} {last.off.boost ? "↑" : ""}
               {last.off.zone !== undefined
@@ -962,6 +1083,7 @@ function App() {
                 : " · Entschieden nach Chancen"}
             </p>
           )}
+          {online && gone && <p>Dein Gegner hat den Raum verlassen.</p>}
           <div className="xpbonus">{prize}</div>
           {online && (
             <p>
@@ -985,6 +1107,7 @@ function App() {
           ))}
           <button
             className="primary"
+            disabled={online && (gone || reconnecting)}
             onClick={() => {
               if (online) {
                 msg("Warte auf Revanche …");
@@ -1003,6 +1126,7 @@ function App() {
           onClick={() => {
             link.current?.close();
             link.current = null;
+            reconnect(false);
             openPack();
           }}
         >

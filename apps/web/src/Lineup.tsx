@@ -1,3 +1,4 @@
+import { shapes, shapeFor, preset } from "./Formation";
 import React, { useState, useRef } from "react";
 import { teams, cards } from "../../../packages/game-data/index.ts";
 import { defaultOrder } from "../../../packages/game-engine/index.ts";
@@ -21,9 +22,23 @@ function slotAt(x: number, y: number) {
 }
 export default function Lineup({ id, order, onChange, onBack }: Props) {
   const club = teams[id];
+  const [shape, setShape] = useState(() => shapeFor(id));
+  const roles = [
+    "TW",
+    ...shape
+      .split("-")
+      .flatMap((n, i) => Array(Number(n)).fill(["AB", "MF", "ST"][i])),
+    "BANK",
+  ];
   const rows = ["ST", "MF", "AB", "TW"].map((role) =>
-    club.players.flatMap((p, i) => (p.role === role ? [i] : [])),
+    roles.flatMap((r, i) => (r === role ? [i] : [])),
   );
+  function remember(s: string) {
+    setShape(s);
+    try {
+      localStorage.setItem("f9.shape." + id, s);
+    } catch {}
+  }
   const at = (i: number) => club.players[order[i]];
   const [focus, show] = useState(8);
   const [sel, select] = useState<number | null>(null);
@@ -88,11 +103,7 @@ export default function Lineup({ id, order, onChange, onBack }: Props) {
           (drag?.src === i ? " lu-source" : "")
         }
         aria-label={
-          p.name +
-          ", " +
-          p.skill +
-          ", " +
-          (action(i)?.[0] ?? club.players[i].role)
+          p.name + ", " + p.skill + ", " + (action(i)?.[0] ?? roles[i])
         }
         aria-pressed={i === sel}
         data-lu={ghost ? undefined : i}
@@ -146,7 +157,7 @@ export default function Lineup({ id, order, onChange, onBack }: Props) {
       <div className="lu-row">
         <div>
           <div className="lu-caption">
-            {club.name} · {club.shape}
+            {club.name} · {shape}
           </div>
           <h2>Startelf</h2>
         </div>
@@ -154,6 +165,36 @@ export default function Lineup({ id, order, onChange, onBack }: Props) {
           Fertig ✓
         </button>
       </div>
+      <div style={{ display: "flex", gap: 6 }}>
+        {shapes.map((s, i) => (
+          <button
+            key={s}
+            aria-pressed={shape === s}
+            style={{
+              flex: 1,
+              minHeight: 44,
+              background: s === shape ? "#c5ff42" : "#ffffff12",
+              color: s === shape ? "#101925" : "white",
+              borderRadius: 10,
+            }}
+            onClick={() => {
+              remember(s);
+              onChange(preset(id, order, s));
+              select(null);
+              say("Neu verteilt. Du kannst jetzt einzelne Spieler tauschen.");
+            }}
+          >
+            {s}
+            <small style={{ display: "block" }}>
+              {["Angriff", "Zentrum", "Abwehr"][i]}
+            </small>
+          </button>
+        ))}
+      </div>
+      <p style={{ fontSize: 12 }}>
+        Antippen verteilt die stärksten Feldspieler auf die gewählten
+        Taktikkarten. Die Bank bleibt gleich.
+      </p>
       <div className="lu-field">
         <svg
           className="lu-lines"
@@ -198,7 +239,7 @@ export default function Lineup({ id, order, onChange, onBack }: Props) {
         </span>
         <span>
           <span className="lu-caption">
-            {club.players[focus].role} · Nr. {at(focus).number}
+            {roles[focus]} · Nr. {at(focus).number}
           </span>
           <strong>{at(focus).name}</strong>
           <span>{card?.[0] ?? "Ohne Taktikkarte"}</span>
@@ -209,6 +250,7 @@ export default function Lineup({ id, order, onChange, onBack }: Props) {
       <button
         className="lu-reset"
         onClick={() => {
+          remember(club.shape);
           onChange(defaultOrder());
           select(null);
           show(8);
@@ -224,7 +266,7 @@ export default function Lineup({ id, order, onChange, onBack }: Props) {
           <strong>{at(focus).name}</strong>
         </div>
         <div className="lu-caption">
-          {club.name} · Nr. {at(focus).number} · {club.players[focus].role}
+          {club.name} · Nr. {at(focus).number} · {roles[focus]}
         </div>
         <h3>{card?.[0] ?? "Ohne Taktikkarte"}</h3>
         {card ? (

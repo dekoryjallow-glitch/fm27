@@ -15,13 +15,15 @@ Nach sechs Zügen gewinnt das Team mit mehr Toren. Bei Gleichstand gewinnt das T
 
 Online prüfen beide Geräte beim Verbinden, dass sie dasselbe Regelwerk spielen. Die Rangliste wertet Siege nach Chancen als Sieg.
 
-Die Formationen sind an Teams gebunden. Aktuell wirken die Werte der zugeordneten Kartenspieler. Tausche vor Anpfiff Feldspieler und Bankspieler durch Ziehen oder zwei Tipps. Nur der Torwart steht fest. Mit Anpfiff werden die Kader eingefroren.
+Die Startelf bietet 4-3-3 für Angriff, 3-5-2 für Zentrum und 5-3-2 für Abwehr. Jede Vorlage verteilt die zehn Feldspieler nach Stärke auf priorisierte Taktikplätze. Die Bank bleibt unverändert. Die Formation selbst gibt keinen Zusatzbonus. Aktuell wirken die Werte der zugeordneten Kartenspieler. Tausche vor Anpfiff Feldspieler und Bankspieler durch Ziehen oder zwei Tipps. Nur der Torwart steht fest. Mit Anpfiff werden die Kader eingefroren.
 
 ## Sprint 3 · Club
 
 Sieg 75 XP, Remis 50 XP, Niederlage 35 XP. Ein Sieg nach Chancen zählt als Sieg. Im gemeinsamen Spiel zählt die Heimmannschaft. Je 150 XP eine neue Stufe. Jedes Pack hat drei unterschiedliche Karten, mindestens eine Elite oder Ikone sowie bei unvollständiger Sammlung mindestens eine neue Karte. Keine Käufe.
 
 Eine, zwei oder vier Kopien aktivieren Stufen 1 bis 3. Auf dem Signaturplatz bringen Feldspieler +2, +3 oder +4 Wertpunkte im CPU-Modus. Der Torwart bringt pro Stufe fünf Extra-XP für CPU-Partien ohne Gegentor. Keine Kartenboni im Mehrspieler.
+
+Drei abgeschlossene Spiele pro lokalem Kalendertag bringen einmalig 30 XP zusätzlich.
 
 ## Beta · Erklärung und Abschluss-Moment
 

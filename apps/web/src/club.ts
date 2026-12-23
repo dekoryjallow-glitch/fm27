@@ -24,7 +24,11 @@ export type Rival = {
   l: number;
   friend: boolean;
 };
+export function dayKey(date = new Date()) {
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()].join("-");
+}
 export type ClubSave = {
+  daily?: { day: string; games: number };
   xp: number;
   packs: number;
   counts: number[];
@@ -50,6 +54,10 @@ export function validSave(x: any): x is ClubSave {
   return (
     !!x &&
     count(x.xp) &&
+    (x.daily === undefined ||
+      (typeof x.daily?.day === "string" &&
+        count(x.daily.games) &&
+        x.daily.games <= 3)) &&
     count(x.packs) &&
     typeof x.name === "string" &&
     /^[A-Za-z0-9_]{3,20}$/.test(x.name) &&
@@ -99,7 +107,10 @@ export function reward(
   k: 0 | 1 | 2,
   rival?: string,
 ) {
-  const xp = c.xp + [75, 50, 35][k],
+  const day = dayKey();
+  const previous = c.daily?.day === day ? c.daily.games : 0;
+  const daily = { day, games: Math.min(previous + 1, 3) };
+  const xp = c.xp + [75, 50, 35][k] + (previous === 2 ? 30 : 0),
     record: ClubSave["record"] = [...c.record];
   record[k]++;
   let rivals = c.rivals.slice();
@@ -118,6 +129,7 @@ export function reward(
   }
   return {
     ...c,
+    daily,
     xp,
     record,
     rivals,
