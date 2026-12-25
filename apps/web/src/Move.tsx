@@ -8,20 +8,25 @@ import { teams } from "../../../packages/game-data/index.ts";
 import {
   newGame,
   kickAttack,
-  pass,
+  duel,
+  advance,
+  GAIN,
   shoot,
   close,
   isOver,
   isPenalty,
   quality,
   receivers,
-  expected,
+  cpuAnswer,
+  cpuAction,
   cpuShoots,
   cpuDive,
   cpuFinish,
   word,
   ATTACKS,
   CORNERS,
+  type Action,
+  type Answer,
   type Attack,
   type Game,
   type Setup,
@@ -51,6 +56,8 @@ type View = {
   flight: P | null;
   headline: string;
   why: string;
+  /** What the last duel of this attack showed. */
+  note: string;
 };
 function open(game: Game): View {
   const attack = kickAttack(game, Math.random);
@@ -64,6 +71,7 @@ function open(game: Game): View {
     flight: null,
     headline: "",
     why: "",
+    note: "",
   };
 }
 
@@ -84,6 +92,7 @@ export default function Move(props: Props) {
   view.current ??= open(newGame(setup));
   const v = view.current;
   const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const [risk, setRisk] = useState<"pass" | "steil">("pass");
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -113,21 +122,25 @@ export default function Move(props: Props) {
       requestAnimationFrame(tick);
     });
   }
-  // Ball and defenders glide, so closing space stays visible.
-  function glide(ball: Spot, defenders: Spot[], ms: number) {
+  // Ball and players glide, so closing space stays visible.
+  function glide(ball: Spot, next: Attack, ms: number) {
     const from = { ...v.ball },
-      before = v.attack.defenders;
+      before = v.attack;
+    // A beaten tackler leaves the pitch at once, so positions no longer pair up.
+    const same = before.defenders.length === next.defenders.length;
+    const between = <T extends Spot>(x: Spot, y: T, k: number): T => ({
+      ...y,
+      x: x.x + (y.x - x.x) * k,
+      y: x.y + (y.y - x.y) * k,
+    });
     return tween(ms, (k) => {
-      v.ball = {
-        x: from.x + (ball.x - from.x) * k,
-        y: from.y + (ball.y - from.y) * k,
-      };
+      v.ball = between(from, ball, k);
       v.attack = {
-        ...v.attack,
-        defenders: before.map((d, i) => ({
-          x: d.x + (defenders[i].x - d.x) * k,
-          y: d.y + (defenders[i].y - d.y) * k,
-        })),
+        ...before,
+        men: next.men.map((m, i) => between(before.men[i], m, k)),
+        defenders: same
+          ? next.defenders.map((d, i) => between(before.defenders[i], d, k))
+          : next.defenders,
       };
     });
   }
@@ -137,28 +150,74 @@ export default function Move(props: Props) {
     cue(goal ? "goal" : "save");
     redraw();
   }
-  async function choose(i: number) {
+  async function contest(action: Action, answer: Answer) {
     if (v.mode !== "choose" || !v.attack.passes) return;
     v.mode = "busy";
     cue("kick");
     redraw();
-    // Attacking, i is your receiver and the CPU reads. Defending, i is your read.
-    const to = mine ? i : expected(g, v.attack, Math.random);
-    const read = mine ? expected(g, v.attack, Math.random) : i;
-    const p = pass(v.attack, to, read, !mine, Math.random);
-    await glide(p.ball, p.next.defenders, 420);
-    v.attack = p.next;
-    if (p.intercepted)
+    const d = duel(v.attack, action, answer, Math.random);
+    await glide(d.ball, d.next, 420);
+    v.attack = d.next;
+    const did =
+      action.kind === "dribble"
+        ? "Dribbling"
+        : action.kind === "steil"
+          ? "Steilpass"
+          : "Pass";
+    if (d.lost)
       return result(
-        mine ? "Abgefangen" : "Ball geholt",
+        answer.kind === "tackle"
+          ? mine
+            ? "Weggegrätscht"
+            : "Grätsche sitzt"
+          : mine
+            ? "Abgefangen"
+            : "Ball geholt",
         mine
-          ? "Die CPU hat genau diesen Pass erwartet."
-          : "Richtig gelesen. Du hast den Pass abgefangen.",
+          ? answer.kind === "tackle"
+            ? "Die CPU ist in dein Dribbling gegrätscht."
+            : action.kind === "steil"
+              ? "Die CPU stand auf Abfangen. Das stoppt jeden Steilpass."
+              : "Die CPU hat genau diesen Pass erwartet."
+          : answer.kind === "tackle"
+            ? "Du bist in das Dribbling gegrätscht."
+            : "Du hast den " + did + " abgefangen.",
         false,
       );
+    v.note = mine
+      ? answer.kind === "tackle"
+        ? "Grätsche ins Leere: ein Verteidiger ist raus."
+        : did + " kommt an. Die CPU wollte abfangen."
+      : answer.kind === "tackle"
+        ? "Deine Grätsche ging ins Leere (" + did + "). Ein Mann fehlt dir."
+        : "Die CPU spielte " + did + ". Daneben gelesen.";
     v.mode = !mine && cpuShoots(g, v.attack) ? "dive" : "choose";
     redraw();
   }
+  // Attacking, i is your receiver. Defending, i is the man you expect.
+  function choose(i: number) {
+    if (mine)
+      contest({ kind: risk, to: i }, cpuAnswer(g, v.attack, Math.random));
+    else
+      contest(cpuAction(g, v.attack, Math.random), {
+        kind: "intercept",
+        on: i,
+      });
+  }
+  const dribble = () =>
+    contest({ kind: "dribble" }, cpuAnswer(g, v.attack, Math.random));
+  const tackle = () =>
+    contest(cpuAction(g, v.attack, Math.random), { kind: "tackle" });
+  // How good the shot would be if this runner got the ball this way.
+  const promise = (i: number, gain: number) =>
+    quality(
+      g,
+      {
+        ...v.attack,
+        men: v.attack.men.map((m, k) => (k === i ? advance(m, gain) : m)),
+      },
+      i,
+    );
   function shootNow() {
     if (v.mode !== "choose") return;
     v.mode = "aim";
@@ -253,7 +312,8 @@ export default function Move(props: Props) {
         {g.log.map((e, i) => (
           <div className="log" key={i}>
             <small>
-              {isPenalty(i) ? "11 m" : 15 * (i + 1) + "′"} · {club(e.side).short}
+              {isPenalty(i) ? "11 m" : 15 * (i + 1) + "′"} ·{" "}
+              {club(e.side).short}
             </small>
             <span>{e.side ? "CPU Angriff" : "Dein Angriff"}</span>
             <b>{e.text}</b>
@@ -281,8 +341,8 @@ export default function Move(props: Props) {
   const own = a.men[a.carrier];
   const task = picking
     ? mine
-      ? "Passen"
-      : "Zustellen"
+      ? "Dein Zug"
+      : "Abwehren"
     : v.mode === "aim" || v.mode === "timing"
       ? "Abschluss"
       : v.mode === "dive"
@@ -292,10 +352,12 @@ export default function Move(props: Props) {
           : "Verteidigen";
   const hint = picking
     ? mine
-      ? a.passes
-        ? "Die Abwehr springt in einen Passweg, am liebsten zum gefährlichsten Mann."
-        : "Keine Pässe mehr. Schieß!"
-      : "Wen spielt die CPU an? Tippe ihn an und stell ihn zu."
+      ? !a.passes
+        ? "Kein Zweikampf mehr frei. Schieß!"
+        : risk === "pass"
+          ? "Pass: die CPU muss den Mann erraten. Dribbling: nur Grätsche."
+          : "Steilpass: nah ans Tor, aber jedes Abfangen stoppt ihn."
+      : "Mann antippen = abfangen. Grätsche = gegen Dribbling."
     : v.mode === "aim"
       ? "Ziel wählen. Danach stoppst du das Visier."
       : v.mode === "dive"
@@ -319,11 +381,11 @@ export default function Move(props: Props) {
         <small>
           {penalty
             ? "Elfmeterschießen"
-            : (mine ? "Dein Angriff " : "CPU Angriff ") +
+            : (mine ? "Angriff " : "CPU Angriff ") +
               (Math.floor(turn / 2) + 1) +
               " / " +
               ATTACKS}
-          {picking && ` · noch ${a.passes} ${a.passes === 1 ? "Pass" : "Pässe"}`}
+          {picking && ` · ${a.passes} ${a.passes === 1 ? "Duell" : "Duelle"}`}
         </small>
       </div>
       <div className="field">
@@ -424,10 +486,7 @@ export default function Move(props: Props) {
             pointerEvents="none"
           >
             <circle r="4.6" fill="#fff" stroke="#192428" />
-            <path
-              d="M0 -2.2L2.1 -.7 1.3 1.7H-1.3L-2.1 -.7Z"
-              fill="#14202c"
-            />
+            <path d="M0 -2.2L2.1 -.7 1.3 1.7H-1.3L-2.1 -.7Z" fill="#14202c" />
           </g>
           {aiming &&
             [0, 1, 2].map((k) => (
@@ -476,7 +535,7 @@ export default function Move(props: Props) {
               <div className="hand">
                 {receivers(a).map((i) => {
                   const m = a.men[i],
-                    q = quality(g, a, i),
+                    q = mine ? promise(i, GAIN[risk]) : quality(g, a, i),
                     p = player(a.side, m.index);
                   return (
                     <button
@@ -498,11 +557,44 @@ export default function Move(props: Props) {
               </div>
             )
           )}
+          {picking && v.note && <p className="duelNote">{v.note}</p>}
           <p className="hint">{hint}</p>
-          {mine && picking && (
-            <button className="primary" onClick={shootNow}>
-              Jetzt schießen · {word(quality(g, a, a.carrier))}
-            </button>
+          {picking && mine && (
+            <>
+              {a.passes > 0 && (
+                <div className="tabs" role="group" aria-label="Passart">
+                  <button
+                    aria-pressed={risk === "pass"}
+                    onClick={() => setRisk("pass")}
+                  >
+                    Pass · sicher
+                  </button>
+                  <button
+                    aria-pressed={risk === "steil"}
+                    onClick={() => setRisk("steil")}
+                  >
+                    Steilpass · Risiko
+                  </button>
+                </div>
+              )}
+              <div className="duo actions">
+                {a.passes > 0 && (
+                  <button className="soft" onClick={dribble}>
+                    Dribbling → {word(promise(a.carrier, GAIN.dribble))}
+                  </button>
+                )}
+                <button className="primary" onClick={shootNow}>
+                  Schießen · {word(quality(g, a, a.carrier))}
+                </button>
+              </div>
+            </>
+          )}
+          {picking && !mine && a.passes > 0 && (
+            <div className="duo actions">
+              <button className="soft" onClick={tackle}>
+                Grätsche gegen {player(a.side, own.index).name}
+              </button>
+            </div>
           )}
         </>
       )}

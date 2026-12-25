@@ -568,11 +568,13 @@ function App() {
       <dialog ref={rules}>
         <h2>So spielst du</h2>
         <p>
-          <b>Gegen CPU (Spielzug):</b> Drei Angriffe je Seite. Passe höchstens
-          zweimal, dann schieße: Ziel wählen, Visier stoppen. Die Abwehr springt
-          in einen Passweg. Beim Verteidigen stellst du den Mann zu, den du
-          erwartest, und wählst die Ecke für deinen Torwart. Bei Gleichstand
-          Elfmeterschießen.
+          <b>Gegen CPU (Spielzug):</b> Drei Angriffe je Seite, höchstens zwei
+          Zweikämpfe, dann der Schuss (Ziel wählen, Visier stoppen). Ein Pass ist
+          nur weg, wenn die Abwehr genau diesen Mann abfängt. Ein Steilpass
+          bringt ihn näher ans Tor, aber jedes Abfangen stoppt ihn. Ein
+          Dribbling stoppt nur die Grätsche, und eine Grätsche ins Leere kostet
+          einen Verteidiger. Beim Verteidigen wählst du Abfangen oder Grätsche
+          und die Ecke deines Torwarts. Bei Gleichstand Elfmeterschießen.
         </p>
         <button
           className="soft"

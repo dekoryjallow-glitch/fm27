@@ -10,6 +10,7 @@ export type Spot = { x: number; y: number };
 export type Man = Spot & { index: number; slot: number };
 export type Rng = () => number;
 export const ATTACKS = 3;
+/** Duels per attack before the shot. */
 export const PASSES = 2;
 /** Startelf slots that take part: carrier, left, right, deep runner. */
 export const RUNNERS = [6, 8, 10, 7] as const;
@@ -101,7 +102,7 @@ export function kickAttack(g: Game, rng: Rng): Attack {
 export function quality(g: Game, a: Attack, i: number) {
   if (a.penalty) return 0.75;
   const man = a.men[i];
-  const near = Math.min(...a.defenders.map((d) => dist(d, man)));
+  const near = Math.min(8, ...a.defenders.map((d) => dist(d, man)));
   const range = clamp(1 - (Math.hypot(man.x * 0.7, man.y) - 8) / 24, 0.08, 1);
   const shooter = rating(g, a.side, man.slot);
   const other = (1 - a.side) as Side;
@@ -118,59 +119,107 @@ export const word = (q: number) =>
   q > 0.6 ? "freie Bahn" : q > 0.33 ? "machbar" : "schwer";
 export const receivers = (a: Attack) =>
   a.men.map((_, i) => i).filter((i) => i !== a.carrier);
-/** The pass the other side expects: dangerous receivers are more likely. */
-export function expected(g: Game, a: Attack, rng: Rng) {
+/** What the side on the ball does: a short pass, a ball into space or a dribble. */
+export type Action =
+  { kind: "pass" | "steil"; to: number } | { kind: "dribble" };
+/** The defending answer: expect one receiver, or go into the man on the ball. */
+export type Answer = { kind: "intercept"; on: number } | { kind: "tackle" };
+/**
+ * A short pass is only stopped by intercepting exactly that man. A ball into
+ * space is stopped by any interception, a dribble only by a tackle.
+ */
+export function stops(action: Action, answer: Answer) {
+  if (action.kind === "dribble") return answer.kind === "tackle";
+  if (answer.kind !== "intercept") return false;
+  return action.kind === "steil" || answer.on === action.to;
+}
+/** A receiver the defence expects: dangerous ones are more likely. */
+function likely(g: Game, a: Attack, rng: Rng) {
   const list = receivers(a);
   const weights = list.map((i) => 0.15 + quality(g, a, i) ** 2);
   let roll = rng() * weights.reduce((x, y) => x + y, 0);
   return list.find((_, k) => (roll -= weights[k]) < 0) ?? list.at(-1)!;
+}
+/** CPU defence: often the tackle, otherwise the man it fears. */
+export function cpuAnswer(g: Game, a: Attack, rng: Rng): Answer {
+  return rng() < 0.4
+    ? { kind: "tackle" }
+    : { kind: "intercept", on: likely(g, a, rng) };
+}
+/** CPU attack: mostly the short pass, sometimes the riskier ways forward. */
+export function cpuAction(g: Game, a: Attack, rng: Rng): Action {
+  const roll = rng();
+  if (roll < 0.25) return { kind: "dribble" };
+  return { kind: roll < 0.45 ? "steil" : "pass", to: likely(g, a, rng) };
 }
 const nearest = (a: Attack, spot: Spot) =>
   a.defenders.reduce(
     (best, d, i) => (dist(d, spot) < dist(a.defenders[best], spot) ? i : best),
     0,
   );
-function drift(a: Attack, target: Spot, rng: Rng) {
-  return a.defenders.map((d) => ({
-    x: d.x + (target.x - d.x) * 0.22 + between(rng, -1, 1),
-    y: d.y + (target.y - d.y) * 0.18,
-  }));
-}
-export type Pass = {
-  intercepted: boolean;
+/** Metres a ball into space or a dribble gain. */
+export const GAIN = { pass: 0, steil: 9, dribble: 8 } as const;
+/** A runner moving towards goal, never past the six-yard line. */
+export const advance = (m: Man, by: number): Man => ({
+  ...m,
+  x: m.x * 0.7,
+  y: Math.max(8, m.y - by),
+});
+export type Duel = {
+  lost: boolean;
   /** Where the ball ends up. */
   ball: Spot;
   next: Attack;
 };
-/**
- * A pass to runner `to` while the other side bets on runner `read`. The nearest
- * defender moves into that lane (your own call when you defend: onto the man).
- */
-export function pass(
+export function duel(
   a: Attack,
-  to: number,
-  read: number,
-  marking: boolean,
+  action: Action,
+  answer: Answer,
   rng: Rng,
-): Pass {
-  if (a.penalty || !a.passes || !receivers(a).includes(to))
-    throw Error("Pass nicht erlaubt");
-  const from = a.men[a.carrier],
-    watched = a.men[read];
-  const spot = marking
-    ? { x: watched.x, y: watched.y + 2 }
-    : { x: (from.x + watched.x) / 2, y: (from.y + watched.y) / 2 };
-  const jumper = nearest(a, watched);
-  const intercepted = to === read;
-  const moved = intercepted ? a.defenders.map((d) => ({ ...d })) : drift(a, a.men[to], rng);
-  moved[jumper] = spot;
+): Duel {
+  if (
+    a.penalty ||
+    !a.passes ||
+    (action.kind !== "dribble" && !receivers(a).includes(action.to)) ||
+    (answer.kind === "intercept" && !receivers(a).includes(answer.on))
+  )
+    throw Error("Aktion nicht erlaubt");
+  const lost = stops(action, answer);
+  const from = a.men[a.carrier];
+  const carrier = action.kind === "dribble" ? a.carrier : action.to;
+  const men = a.men.map((m, i) =>
+    i !== carrier || lost ? m : advance(m, GAIN[action.kind]),
+  );
+  let defenders = a.defenders.map((d) => ({
+    x: d.x + (men[carrier].x - d.x) * 0.15 + between(rng, -1, 1),
+    y: d.y + (men[carrier].y - d.y) * 0.1,
+  }));
+  let ball: Spot = men[carrier];
+  if (answer.kind === "tackle") {
+    const tackler = nearest(a, from);
+    // A tackle that wins the ball goes to the man, a missed one takes the
+    // defender out of this attack.
+    if (lost) {
+      defenders[tackler] = { x: from.x, y: from.y - 1.5 };
+      ball = defenders[tackler];
+    } else defenders = defenders.filter((_, i) => i !== tackler);
+  } else {
+    const watched = a.men[answer.on];
+    const i = nearest(a, watched);
+    defenders[i] = {
+      x: (from.x + watched.x) / 2,
+      y: (from.y + watched.y) / 2,
+    };
+    if (lost) ball = defenders[i];
+  }
   return {
-    intercepted,
-    ball: intercepted ? (marking ? { x: watched.x, y: watched.y } : spot) : a.men[to],
+    lost,
+    ball,
     next: {
       ...a,
-      defenders: moved,
-      carrier: intercepted ? a.carrier : to,
+      men,
+      defenders,
+      carrier: lost ? a.carrier : carrier,
       passes: a.passes - 1,
     },
   };
@@ -178,7 +227,13 @@ export function pass(
 /** The CPU shoots when it is free enough or has no pass left. */
 export const cpuShoots = (g: Game, a: Attack) =>
   !a.passes || quality(g, a, a.carrier) > 0.62;
-export type Shot = { target: number; y: number; dive: number; goal: boolean; saved: boolean };
+export type Shot = {
+  target: number;
+  y: number;
+  dive: number;
+  goal: boolean;
+  saved: boolean;
+};
 /**
  * Resolve a shot. target and dive are goal positions, error 0..1 is how far the
  * timing missed. Good keepers reach further.
@@ -209,12 +264,20 @@ export function cpuFinish(level: Level, rng: Rng) {
   const [perfect, miss] = levelOdds[level];
   const target = corner(rng),
     roll = rng();
-  return { target, error: roll < perfect ? 0 : roll < perfect + miss ? 0.85 : 0.3 };
+  return {
+    target,
+    error: roll < perfect ? 0 : roll < perfect + miss ? 0.85 : 0.3,
+  };
 }
 /** Book the result of the running attack and move on to the next one. */
 export function close(g: Game, text: string, goal: boolean): Game {
   const side = (g.turn % 2) as Side;
   const score: [number, number] = [...g.score];
   if (goal) score[side]++;
-  return { ...g, score, turn: g.turn + 1, log: [...g.log, { side, text, goal }] };
+  return {
+    ...g,
+    score,
+    turn: g.turn + 1,
+    log: [...g.log, { side, text, goal }],
+  };
 }

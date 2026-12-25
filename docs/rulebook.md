@@ -4,13 +4,14 @@
 
 Das ist die normale CPU-Partie. Drei Angriffe je Seite, du beginnst. Regeln in `packages/game-engine/move.ts`. Das Kartenspiel darunter gilt weiter online, an einem Handy und auf Wunsch gegen die CPU (Schalter unter Regeln).
 
-- **Angriff:** Vier Spieler deiner Startelf, drei Verteidiger, ein Torwart. Höchstens zwei Pässe. Die Abwehr sagt verdeckt einen Empfänger voraus, gefährliche Empfänger häufiger. Triffst du genau ihn, ist der Ball weg.
+- **Angriff:** Vier Spieler deiner Startelf, drei Verteidiger, ein Torwart. Höchstens zwei Zweikämpfe, dann der Schuss. Angreifer und Abwehr wählen verdeckt.
+- **Zweikampf:** Pass (sicher) ist nur weg, wenn die Abwehr genau diesen Mann abfängt. Steilpass bringt ihn 9 m näher ans Tor, jedes Abfangen stoppt ihn. Dribbling bringt den Ballführer 8 m näher, nur die Grätsche stoppt es. Eine Grätsche ins Leere nimmt den Verteidiger für diesen Angriff raus. Die CPU grätscht in 40 % der Fälle.
 - **Schusslage:** freie Bahn, machbar oder schwer, aus Abstand, Winkel, Deckung und Wertung (Signaturbonus zählt mit).
 - **Abschluss:** Ecke wählen, dann das Visier stoppen. Schlechtes Timing und schwere Lage streuen den Schuss. Der Torwart springt in eine Ecke, bei stärkerer CPU öfter in deine.
-- **Abwehr:** Du stellst den Mann zu, den du erwartest, und wählst die Ecke deines Torwarts.
+- **Abwehr:** Du fängst den Mann ab, den du erwartest, oder grätschst, und wählst die Ecke deines Torwarts.
 - **Gleichstand:** Elfmeterschießen, es gibt kein Remis.
 
-Über 1000 Bot-Partien (Seed 27, Pässe zufällig) fallen 0,24 Tore je Angriff, gut ein Drittel geht ins Elfmeterschießen. Ob das für Menschen passt, muss der Test zeigen.
+Über 1000 Bot-Partien (Seed 27, Aktionen zufällig) fallen 0,24 Tore je Angriff, gut ein Drittel geht ins Elfmeterschießen. Ob das für Menschen passt, muss der Test zeigen.
 
 ## Kartenspiel
 
