@@ -2,7 +2,7 @@
 
 [Private Beta bereitstellen und testen](docs/closed-beta.md)
 
-Gegen die CPU, zu zweit an einem Gerät oder über einen privaten Online-Raum. Online über HTTPS öffnen, Startelf vorab anpassen und den Raumcode teilen. Ton per Lautsprechertaste, Vibration unter Regeln. Bei kurzer Unterbrechung Tab offen lassen und bis zu 90 Sekunden warten. Hauptdatei der Beta ist apps/web/index.html. Die index.html im Stamm bleibt der Online-Prototyp V0.1.
+Gegen die CPU spielst du den [Spielzug selbst](docs/rulebook.md). Dazu kommt das Kartenspiel zu zweit an einem Gerät oder über einen privaten Online-Raum. Online über HTTPS öffnen, Startelf vorab anpassen und den Raumcode teilen. Ton per Lautsprechertaste, Vibration unter Regeln. Bei kurzer Unterbrechung Tab offen lassen und bis zu 90 Sekunden warten. Hauptdatei der Beta ist apps/web/index.html. Die index.html im Stamm bleibt der Online-Prototyp V0.1.
 
 ## Lokal mit Node 24.13 oder neuer
 
